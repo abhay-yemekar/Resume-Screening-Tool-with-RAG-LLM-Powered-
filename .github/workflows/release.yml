@@ -4,9 +4,10 @@ name: Release
 #  - Docker images → GHCR (candidlens-api, candidlens-web; through 1.5.x
 #    also under the old hirelens-api / hirelens-web names, so existing
 #    pulls keep updating)
-#  - CLI → npm as `candidlens` with provenance, plus the `hirelens`
-#    forwarder once per forwarder version, through npm trusted publishing
-#    (OIDC); the NPM_TOKEN secret is a fallback until it is removed
+#  - CLI → npm as `candidlens` with provenance, through npm trusted
+#    publishing (OIDC); no npm token is stored. The deprecated `hirelens`
+#    forwarder stays at 1.5.0 and is not published from here: a new
+#    version would first need a trusted publisher on that package
 #  - GitHub Release with auto-generated notes
 #
 # Create a release:  git tag v1.5.0 && git push origin v1.5.0
@@ -108,32 +109,15 @@ jobs:
       - name: Build CLI bundle
         run: pnpm --filter candidlens... build
 
-      # pnpm pack turns the forwarder's `workspace:^` dependency into a real
-      # version range; npm publish would ship it unchanged.
-      - name: Pack candidlens and the hirelens forwarder
+      - name: Pack candidlens
         run: |
           mkdir -p "$RUNNER_TEMP/npm"
-          pnpm --filter candidlens --filter hirelens pack --pack-destination "$RUNNER_TEMP/npm"
+          pnpm --filter candidlens pack --pack-destination "$RUNNER_TEMP/npm"
 
-      # npm tries trusted publishing first and falls back to NODE_AUTH_TOKEN,
-      # so the secret only matters until the packages disallow tokens.
+      # Trusted publishing only: the package refuses long-lived tokens, and
+      # npm trades this job's OIDC token for a short-lived publish token.
       - name: Publish candidlens
         run: npm publish "$RUNNER_TEMP"/npm/candidlens-*.tgz --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      # The forwarder's version changes rarely; publish it only when that
-      # version isn't on npm yet, after candidlens so its dependency exists.
-      - name: Publish the hirelens forwarder (new versions only)
-        run: |
-          version=$(node -p "require('./apps/cli-hirelens/package.json').version")
-          if npm view "hirelens@$version" version >/dev/null 2>&1; then
-            echo "hirelens@$version is already on npm; skipping."
-          else
-            npm publish "$RUNNER_TEMP"/npm/hirelens-*.tgz --provenance --access public
-          fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   release:
     name: GitHub Release
