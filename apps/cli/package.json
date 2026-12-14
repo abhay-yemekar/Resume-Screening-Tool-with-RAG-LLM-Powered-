@@ -1,6 +1,6 @@
 {
   "name": "candidlens",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "private": false,
   "description": "Command-line companion for CandidLens: create jobs, draft rubrics, upload resumes and score candidates from any pipeline.",
   "license": "MIT",
