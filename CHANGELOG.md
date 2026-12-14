@@ -12,6 +12,9 @@ documented here. Format follows
 - Dependency updates: Next.js 16.4.6, better-auth 1.7.25, the Vercel
   model SDK and its providers, Hono 4.13.18, Biome 2.6.7, Vitest 5.1,
   Storybook 10.6.7 and 11 other minor and patch updates (#221).
+- Dependency updates: Next.js 16.5.0, better-auth 1.7.29, the Vercel
+  model SDK 7.1 and its providers, Hono 4.13.23, Sentry 11.23, Biome
+  2.6.10, Turbo 2.11.14 and 15 other minor and patch updates (#234).
 
 ### Fixed
 
@@ -46,6 +49,14 @@ documented here. Format follows
   app or the images (#228).
 - Criterion keys are trimmed without a regular expression that CodeQL
   flags as slow on long runs of hyphens. The keys are unchanged (#228).
+- posthog-js 1.457.11 depends on DOMPurify 3.5.1. The DOMPurify 3.4.18
+  it replaces is inside GHSA-hrxw-jjj6-2g2j (high), a bypass of the
+  `SAFE_FOR_TEMPLATES` mode. The web app loads posthog-js only when a
+  PostHog key is set (#234).
+- Vitest runs on Vite 8.2.6 instead of 8.2.2, which six advisories cover
+  (one high), all in Vite's development server and its editor launcher.
+  Vite runs only in tests and Storybook, never in the app or the images
+  (#234).
 
 ## [1.5.1] — 2026-11-20
 

@@ -23,13 +23,13 @@
     "test": "turbo run test"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.7",
-    "@commitlint/cli": "^21.2.4",
-    "@commitlint/config-conventional": "^21.2.4",
+    "@biomejs/biome": "2.6.10",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "gifenc": "^1.0.3",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.0",
+    "lint-staged": "^17.7.0",
     "pngjs": "^7.0.0",
-    "turbo": "^2.11.11"
+    "turbo": "^2.11.14"
   }
 }
