@@ -38,10 +38,14 @@ import {
 import { appendAudit, appendAuditIn } from "@candidlens/orchestrator";
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { z } from "zod";
 import { ROLE_MIN, requireAuth } from "../auth.js";
 import { ingestBytes } from "../ingest.js";
 import { labelFromFileKey } from "../labels.js";
 import type { AppEnv } from "../types.js";
+
+/** IDs are UUIDs: anything else is a malformed request, not an unknown ID. */
+const isUuid = (value: string): boolean => z.uuid().safeParse(value).success;
 
 /** Stage display order for sorting the stage facet. */
 const STAGE_ORDER = stageEnum.enumValues;
@@ -318,7 +322,7 @@ export function talentPoolRoutes(): Hono<AppEnv> {
       typeof body.reason === "string" && body.reason.trim().length > 0
         ? body.reason.trim().slice(0, 500)
         : "Rediscovered from the talent pool";
-    if (!candidateId) return c.json({ ok: false, error: "invalid_body" }, 400);
+    if (!isUuid(candidateId)) return c.json({ ok: false, error: "invalid_body" }, 400);
 
     // The candidate must belong to a job in the caller's org.
     const [row] = await db
@@ -385,7 +389,9 @@ export function talentPoolRoutes(): Hono<AppEnv> {
       typeof body.reason === "string" && body.reason.trim().length > 0
         ? body.reason.trim().slice(0, 500)
         : "Added from the talent pool";
-    if (!candidateId || !jobId) return c.json({ ok: false, error: "invalid_body" }, 400);
+    if (!isUuid(candidateId) || !isUuid(jobId)) {
+      return c.json({ ok: false, error: "invalid_body" }, 400);
+    }
 
     // Source candidate must belong to a job in the caller's org.
     const [source] = await db

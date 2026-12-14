@@ -1,8 +1,10 @@
 /**
  * The public API contract, served at GET /api/openapi.json. Hand-authored
- * (no codegen dependency) and kept honest by an integration test that
- * asserts every mounted route appears in the document.
+ * (no codegen dependency) and kept honest by tests/openapi.test.ts, which
+ * checks it against the routes the app actually serves, each way.
  */
+
+import { API_VERSION } from "./version.js";
 
 /** Every error body: `{ ok: false, error, message? }` (see `app.onError`). */
 const errorResponse = {
@@ -125,7 +127,7 @@ export const openApiDocument = {
   openapi: "3.1.0",
   info: {
     title: "CandidLens API",
-    version: "0.1.0",
+    version: API_VERSION,
     description:
       "Glass-box AI resume screening: LLM scoring against versioned rubrics with evidence spans, hash-chained audit trail, and adverse-impact reporting. Every endpoint is organization-scoped; roles are owner > recruiter > hiring_manager > viewer. Authenticate via the cookie session issued by the better-auth endpoints under `/api/auth`.",
   },
@@ -457,6 +459,22 @@ export const openApiDocument = {
         ],
         responses: { 200: ok({ type: "object" }), 404: errorResponse },
       },
+      delete: {
+        tags: ["Candidates"],
+        summary: "Remove a candidate and everything stored for them.",
+        description:
+          "Org members with edit rights (recruiter or above). Scores, evidence, documents, decisions and demographics are deleted with the candidate; the audit trail keeps a `candidate.removed` entry. Returns { removed } with the candidate's id.",
+        parameters: [
+          { name: "jobId", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+          {
+            name: "candidateId",
+            in: "path",
+            required: true,
+            schema: { type: "string", format: "uuid" },
+          },
+        ],
+        responses: { 200: ok({ type: "object" }), 404: errorResponse },
+      },
     },
     "/api/jobs/{jobId}/candidates/{candidateId}/resume": {
       get: {
@@ -554,6 +572,31 @@ export const openApiDocument = {
         responses: { 200: ok({ type: "object" }) },
       },
     },
+    "/api/settings/llm": {
+      get: {
+        tags: ["Settings"],
+        summary: "The organization's model provider choice and the providers this server offers.",
+        description:
+          "Any org member. Returns { setting: { llmProvider, fallbackOrder }, configured: [{ id, label, model }], providerLabels, migrationsPending } and, when the server's model settings are invalid, llmConfigError. Provider keys are never returned.",
+        responses: { 200: ok({ type: "object" }) },
+      },
+      put: {
+        tags: ["Settings"],
+        summary: "Choose the organization's model provider and fallback order.",
+        description:
+          "Owner-only; audited. Body: { llmProvider, fallbackOrder? }, where llmProvider is a provider id or null for the server default and fallbackOrder lists up to 6 distinct ids. Ids: google, anthropic, groq, openrouter, mistral, cerebras, ollama. 400 `provider_not_configured` when the server has no key for one of them; 503 `migrations_pending` when the settings table does not exist yet.",
+        responses: { 200: ok({ type: "object" }), 400: errorResponse, 503: errorResponse },
+      },
+    },
+    "/api/settings/llm/test": {
+      post: {
+        tags: ["Settings"],
+        summary: "Check which configured model providers answer right now.",
+        description:
+          "Any org member. Sends each configured provider a tiny request and returns { results: [{ id, ok, latencyMs, error }] }.",
+        responses: { 200: ok({ type: "object" }) },
+      },
+    },
     "/api/public/parse": {
       post: {
         tags: ["Integrations"],
@@ -648,6 +691,60 @@ export const openApiDocument = {
         description:
           "Session required; an organization is not. Body: { newPassword } (8–128 characters). Lets an account that signs in with Google or GitHub also sign in with email and password. 409 `password_already_set` when the account has one (change it through the auth API instead); 403 `session_not_fresh` when the user signed in more than 15 minutes ago and must sign in again first; 415 when the body is not JSON.",
         responses: { 200: ok({ type: "object" }) },
+      },
+    },
+    "/api/account/email": {
+      post: {
+        tags: ["Account"],
+        summary: "Start changing the sign-in email: send a confirmation link to the new address.",
+        description:
+          "Session required; an organization is not. Body: { newEmail }. The user must have signed in within the last 15 minutes (403 `session_not_fresh`). The link is valid for 1 hour and only opens a page: the change applies when the same signed-in user confirms it there. A new request replaces the previous link. 400 `same_email`; 409 `email_in_use`; 429 when too many links were sent; 503 `email_unavailable` when the server cannot send email; 415 when the body is not JSON.",
+        responses: {
+          200: ok({ type: "object" }),
+          400: errorResponse,
+          403: errorResponse,
+          409: errorResponse,
+        },
+      },
+    },
+    "/api/account/email/pending": {
+      get: {
+        tags: ["Account"],
+        summary: "The email change waiting for confirmation, if any.",
+        description: "Session required. Returns { newEmail }, null when no change is waiting.",
+        responses: { 200: ok({ type: "object" }), 401: errorResponse },
+      },
+    },
+    "/api/account/email/confirm": {
+      post: {
+        tags: ["Account"],
+        summary: "Confirm an email change with the token from the link.",
+        description:
+          "Session required: the user who asked for the change. Body: { token }. Returns { email }. Confirming also cancels any open password-reset link, and the old address gets a notice. 400 `invalid_token` when the token is wrong, used or expired; 409 `email_in_use` when another account took the address meanwhile; 415 when the body is not JSON.",
+        responses: { 200: ok({ type: "object" }), 400: errorResponse, 409: errorResponse },
+      },
+    },
+    "/api/account/deletion": {
+      get: {
+        tags: ["Account"],
+        summary: "What deleting the account would do, for the confirmation screen.",
+        description:
+          "Session required. Returns { erase, leave, handOver }, each a list of organizations as { id, name }: erase holds those where the user is the only member (deleted with everything in them), leave those where another owner remains, and handOver those where the user must make someone else an owner first.",
+        responses: { 200: ok({ type: "object" }), 401: errorResponse },
+      },
+    },
+    "/api/account/delete": {
+      post: {
+        tags: ["Account"],
+        summary: "Delete your own account.",
+        description:
+          "Session required, signed in within the last 15 minutes (403 `session_not_fresh`). Body: { confirmEmail }, the account's email typed back (400 `confirm_mismatch` otherwise). Erases organizations where the user is the only member, leaves the others and revokes the API tokens the user created there. The account's name, email, password, sign-in links and sessions are removed; audit entries stay. 409 `hand_over_ownership` while the user is the only owner of an organization with other members; 409 `organizations_changed` when the user's organizations changed during the request, in which case nothing was deleted; 415 when the body is not JSON.",
+        responses: {
+          200: ok({ type: "object" }),
+          400: errorResponse,
+          403: errorResponse,
+          409: errorResponse,
+        },
       },
     },
     "/api/doctor/file": {
@@ -1206,6 +1303,24 @@ export const openApiDocument = {
             description: "Standalone HTML document.",
             content: { "text/html": { schema: { type: "string" } } },
           },
+          404: errorResponse,
+        },
+      },
+    },
+    "/api/jobs/{jobId}/portal": {
+      get: {
+        tags: ["Portal"],
+        summary: "List the job's candidate portal links.",
+        description:
+          "Any org member. Link details only: id, candidateId, createdAt, submittedAt and revokedAt. A link's token is shown once, when it is created.",
+        parameters: [
+          { name: "jobId", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+        ],
+        responses: {
+          200: ok({
+            type: "object",
+            properties: { links: { type: "array", items: { type: "object" } } },
+          }),
           404: errorResponse,
         },
       },

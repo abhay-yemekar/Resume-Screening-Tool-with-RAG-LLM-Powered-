@@ -12,7 +12,7 @@ import { trimTrailingSlash } from "hono/trailing-slash";
 import { requireAuth } from "./auth.js";
 import { ApiInputError } from "./errors.js";
 import type { CandidLensIndexer } from "./indexing.js";
-import { isMissingTableError, sanitizeLlmConfigError } from "./llm-error.js";
+import { isMalformedUuidError, isMissingTableError, sanitizeLlmConfigError } from "./llm-error.js";
 import { requestLogging } from "./middleware.js";
 import { compareMigrations } from "./migration-health.js";
 import { captureException } from "./observability.js";
@@ -38,6 +38,7 @@ import { talentPoolRoutes } from "./routes/talent-pool.js";
 import { tokenRoutes } from "./routes/tokens.js";
 import { interviewKitRoutes, portalRoutes, publicPortalRoutes } from "./routes/wave4.js";
 import type { AppEnv } from "./types.js";
+import { API_VERSION } from "./version.js";
 
 export interface AppDeps {
   db: Database;
@@ -150,7 +151,7 @@ export function createApp(deps: AppDeps) {
       return c.json({
         ok: true as const,
         service: "candidlens-api",
-        version: "0.1.0",
+        version: API_VERSION,
         llm: llmInfo,
       });
     }
@@ -179,7 +180,7 @@ export function createApp(deps: AppDeps) {
           {
             ok: false as const,
             service: "candidlens-api",
-            version: "0.1.0",
+            version: API_VERSION,
             migrationsPending: true,
             migrations,
             llm: llmInfo,
@@ -195,7 +196,7 @@ export function createApp(deps: AppDeps) {
       return c.json({
         ok: true as const,
         service: "candidlens-api",
-        version: "0.1.0",
+        version: API_VERSION,
         migrations,
         llm: llmInfo,
         ...(state.unknown > 0 ? { message: `Schema is current.${warnings}` } : {}),
@@ -207,7 +208,7 @@ export function createApp(deps: AppDeps) {
         {
           ok: false as const,
           service: "candidlens-api",
-          version: "0.1.0",
+          version: API_VERSION,
           ...(missing ? { migrationsPending: true } : {}),
           llm: llmInfo,
           message: missing
@@ -265,6 +266,11 @@ export function createApp(deps: AppDeps) {
     }
     if (err instanceof ExtractionError) {
       return c.json({ ok: false, error: "unreadable_document", message: err.message }, 422);
+    }
+    // A malformed ID names nothing, so it gets the answer an unknown ID
+    // gets instead of a server error (and no Sentry report).
+    if (isMalformedUuidError(err)) {
+      return c.json({ ok: false, error: "not_found" }, 404);
     }
     const errorId = randomUUID();
     captureException(err, {

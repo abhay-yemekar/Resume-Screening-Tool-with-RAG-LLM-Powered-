@@ -1,7 +1,7 @@
 /**
- * The served OpenAPI document must name every route that actually exists.
- * This is the honesty contract: a new endpoint without a spec entry fails
- * CI, so the public docs can't silently rot.
+ * The served OpenAPI document must name every route the app serves, and
+ * only those. This is the honesty contract: a new endpoint without a spec
+ * entry fails CI, so the public docs can't silently rot.
  */
 
 import { describe, expect, it } from "vitest";
@@ -25,14 +25,23 @@ describe("GET /api/openapi.json", () => {
     }
   });
 
-  it("covers every mounted route with at least one operation", async () => {
+  it("documents every route the app serves", async () => {
     const app = createApp({ db: {} as never, llm: {} as never });
     const res = await app.request("/api/openapi.json");
     const doc = (await res.json()) as { paths: Record<string, Record<string, unknown>> };
-    const specPaths = new Set(Object.keys(doc.paths).map(specPathFromTemplate));
-    // Every concrete path pattern the API mounts must appear in the spec.
-    for (const mounted of MOUNTED_ROUTES) {
-      expect(specPaths.has(mounted), `route missing from spec: ${mounted}`).toBe(true);
+    const documented = new Set(
+      Object.entries(doc.paths).flatMap(([path, operations]) =>
+        Object.keys(operations).map((method) => `${method.toUpperCase()} ${shape(path)}`),
+      ),
+    );
+    for (const route of app.routes) {
+      // Middleware, and Better Auth's catch-all: the spec names the auth
+      // routes clients use one by one (see the next test).
+      if (route.method === "ALL" || route.path.startsWith("/api/auth/")) continue;
+      const key = `${route.method} ${shape(route.path)}`;
+      expect(documented.has(key), `served but not documented: ${route.method} ${route.path}`).toBe(
+        true,
+      );
     }
   });
 
@@ -54,8 +63,6 @@ describe("GET /api/openapi.json", () => {
 
   it("documents only routes the app actually serves", async () => {
     const app = createApp({ db: {} as never, llm: {} as never });
-    // Path shape with parameter names dropped: "/api/jobs/{}/candidates/{}".
-    const shape = (path: string) => path.replace(/:\w+(\{[^}]*\})?|\{\w+\}/g, "{}");
     const served = new Set(
       app.routes.filter((r) => r.method !== "ALL").map((r) => `${r.method} ${shape(r.path)}`),
     );
@@ -97,29 +104,7 @@ interface ErrorDoc {
   content: Record<string, { schema: unknown }>;
 }
 
-/** Concrete mounted patterns in the app (param segments in {brace} form). */
-const MOUNTED_ROUTES = [
-  "/api/health",
-  "/api/openapi.json",
-  "/api/jobs",
-  "/api/jobs/{id}",
-  "/api/jobs/{jobId}/rubrics",
-  "/api/jobs/{jobId}/rubrics/{version}",
-  "/api/jobs/{jobId}/rubrics/derive",
-  "/api/jobs/{jobId}/candidates",
-  "/api/jobs/{jobId}/candidates/zip",
-  "/api/jobs/{jobId}/candidates/{candidateId}",
-  "/api/jobs/{jobId}/candidates/{candidateId}/demographics",
-  "/api/jobs/{jobId}/score",
-  "/api/jobs/{jobId}/runs",
-  "/api/jobs/{jobId}/runs/{runId}",
-  "/api/jobs/{jobId}/review",
-  "/api/jobs/{jobId}/decisions",
-  "/api/jobs/{jobId}/scores/{scoreId}",
-  "/api/jobs/{jobId}/bias-audit",
-];
-
-/** "/jobs/{jobId}/candidates" — normalize hono-style ":param" to OpenAPI "{param}". */
-function specPathFromTemplate(path: string): string {
-  return path;
+/** Path shape with parameter names dropped: "/api/jobs/{}/candidates/{}". */
+function shape(path: string): string {
+  return path.replace(/:\w+(\{[^}]*\})?|\{\w+\}/g, "{}");
 }

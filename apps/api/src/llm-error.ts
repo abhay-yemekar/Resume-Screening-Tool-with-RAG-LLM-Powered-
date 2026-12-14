@@ -26,6 +26,25 @@ export function isMissingTableError(err: unknown): boolean {
   return /relation .* does not exist/i.test(String(err));
 }
 
+/**
+ * Detect a malformed UUID that reached Postgres: 22P02 "invalid input
+ * syntax for type uuid". The server only ever makes valid ones, so this
+ * means the request carried an ID that cannot name anything. Same cause
+ * chain walk as above; other 22P02 errors (bad integers, bad JSON) are
+ * server bugs and stay 500s.
+ */
+export function isMalformedUuidError(err: unknown): boolean {
+  let current: unknown = err;
+  for (let depth = 0; depth < 5 && current != null && typeof current === "object"; depth++) {
+    const e = current as { code?: unknown; message?: unknown; cause?: unknown };
+    if (e.code === "22P02" && typeof e.message === "string" && /type uuid/i.test(e.message)) {
+      return true;
+    }
+    current = e.cause;
+  }
+  return false;
+}
+
 /** Signatures of "this provider configuration cannot serve requests". */
 export function isLlmMisconfiguredMessage(message: string): boolean {
   return (

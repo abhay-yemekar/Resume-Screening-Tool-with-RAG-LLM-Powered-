@@ -216,6 +216,22 @@ describe.skipIf(!available && allowSkip)("API routes", () => {
     expect(body.jobs.some((j) => j.title === "Secret Job")).toBe(false);
   });
 
+  it("answers a malformed ID in the path like an unknown one, not with a 500", async () => {
+    const list = await app.request("/api/jobs", { headers: authHeaders });
+    const jobId = ((await list.json()) as { jobs: { id: string }[] }).jobs[0]?.id ?? "";
+    expect(jobId).not.toBe("");
+    for (const [method, path] of [
+      ["GET", "/api/jobs/not-a-uuid"],
+      ["GET", `/api/jobs/${jobId}/candidates/not-a-uuid`],
+      ["DELETE", `/api/jobs/${jobId}/candidates/not-a-uuid`],
+      ["DELETE", "/api/tokens/not-a-uuid"],
+    ] as const) {
+      const res = await app.request(path, { method, headers: authHeaders });
+      expect(res.status, `${method} ${path}`).toBe(404);
+      expect(await res.json()).toEqual({ ok: false, error: "not_found" });
+    }
+  });
+
   describe("candidates + scoring", () => {
     let jobId = "";
 
