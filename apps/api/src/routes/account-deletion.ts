@@ -93,8 +93,7 @@ export async function deletionPlan(tx: DbTransaction, userId: string): Promise<D
 }
 
 type Outcome =
-  | { status: 200; body: { ok: true } }
-  | { status: 400 | 401 | 409; body: Record<string, unknown> };
+  { status: 200; body: { ok: true } } | { status: 400 | 401 | 409; body: Record<string, unknown> };
 
 /**
  * The audit locks of every organization the user is in: each one's

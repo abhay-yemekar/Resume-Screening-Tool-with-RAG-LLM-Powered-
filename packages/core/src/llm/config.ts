@@ -6,13 +6,7 @@
 import type { LanguageModel as AiLanguageModel } from "ai";
 
 export type LlmProviderId =
-  | "google"
-  | "anthropic"
-  | "groq"
-  | "openrouter"
-  | "mistral"
-  | "cerebras"
-  | "ollama";
+  "google" | "anthropic" | "groq" | "openrouter" | "mistral" | "cerebras" | "ollama";
 
 export interface ProviderConfig {
   id: LlmProviderId;

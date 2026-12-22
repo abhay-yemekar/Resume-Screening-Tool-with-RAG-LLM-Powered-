@@ -49,10 +49,7 @@ export const extractedDocumentSchema: z.ZodType<ExtractedDocument> = z.object({
 
 /** Errors thrown by extraction, typed per the repo error standard. */
 export type ExtractionErrorCode =
-  | "UNSUPPORTED_FORMAT"
-  | "EMPTY_FILE"
-  | "PARSE_FAILED"
-  | "PASSWORD_PROTECTED";
+  "UNSUPPORTED_FORMAT" | "EMPTY_FILE" | "PARSE_FAILED" | "PASSWORD_PROTECTED";
 
 export class ExtractionError extends Error {
   readonly code: ExtractionErrorCode;
