@@ -5,6 +5,7 @@
  * Skips unless DATABASE_URL is set (never skips on CI).
  */
 
+import { randomUUID } from "node:crypto";
 import { createMockModel } from "@candidlens/core";
 import { auditLog, auth, createDb, organization } from "@candidlens/db";
 import { desc, eq } from "drizzle-orm";
@@ -338,6 +339,22 @@ describe.skipIf(!available && allowSkip)("talent pool", () => {
       reason: "Great for the platform team",
       source: "talent_pool",
     });
+  });
+
+  it("rejects a malformed ID in the body with 400, not a server error", async () => {
+    for (const [path, body] of [
+      ["/api/talent-pool/shortlist", { candidateId: "not-a-uuid" }],
+      ["/api/talent-pool/add-to-job", { candidateId: "not-a-uuid", jobId: randomUUID() }],
+      ["/api/talent-pool/add-to-job", { candidateId: randomUUID(), jobId: "not-a-uuid" }],
+    ] as const) {
+      const res = await app.request(path, {
+        method: "POST",
+        headers: { ...authHeaders, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      expect(res.status, `${path} ${JSON.stringify(body)}`).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toBe("invalid_body");
+    }
   });
 
   it("masks identity in blind mode and ignores q", async () => {

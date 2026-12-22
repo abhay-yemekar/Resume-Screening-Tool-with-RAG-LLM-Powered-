@@ -33,7 +33,12 @@ const ROUTES: Array<{ method: string; path: string; desc: string }> = [
   { method: "GET", path: "/api/health", desc: "Public health check" },
   { method: "POST", path: "/api/auth/sign-up/email", desc: "Register (Better Auth)" },
   { method: "POST", path: "/api/auth/sign-in/email", desc: "Log in" },
-  { method: "GET|POST|PATCH", path: "/api/jobs", desc: "Jobs CRUD (org-scoped)" },
+  { method: "GET|POST", path: "/api/jobs", desc: "List and create jobs (org-scoped)" },
+  {
+    method: "GET|PATCH|DELETE",
+    path: "/api/jobs/:id",
+    desc: "Read, edit or delete one job (deleting is owner-only)",
+  },
   { method: "GET|POST", path: "/api/jobs/:id/rubrics", desc: "Rubric versions" },
   { method: "POST", path: "/api/jobs/:id/rubrics/derive", desc: "LLM JD → criteria" },
   { method: "POST", path: "/api/jobs/:id/candidates", desc: "Upload a resume (PDF/DOCX/TXT/MD)" },
@@ -58,6 +63,11 @@ const ROUTES: Array<{ method: string; path: string; desc: string }> = [
     method: "GET",
     path: "/api/jobs/:id/candidates/:cid",
     desc: "Candidate detail: parsed profile, document text, decisions",
+  },
+  {
+    method: "DELETE",
+    path: "/api/jobs/:id/candidates/:cid",
+    desc: "Remove a candidate and their data (audited)",
   },
   {
     method: "GET",
@@ -89,6 +99,49 @@ const ROUTES: Array<{ method: string; path: string; desc: string }> = [
     path: "/api/talent-pool",
     desc: "Search candidates across every job in the organization",
   },
+  {
+    method: "POST",
+    path: "/api/talent-pool/shortlist",
+    desc: "Shortlist a rediscovered candidate (audited decision)",
+  },
+  {
+    method: "POST",
+    path: "/api/talent-pool/add-to-job",
+    desc: "Add a candidate to another job from their stored resume",
+  },
+  {
+    method: "GET|POST",
+    path: "/api/jobs/:id/share",
+    desc: "Public, read-only report links for a job",
+  },
+  {
+    method: "GET",
+    path: "/api/jobs/:id/portal",
+    desc: "Candidate portal links (opt-in demographics self-report)",
+  },
+  {
+    method: "GET|POST",
+    path: "/api/doctor",
+    desc: "Resume Doctor: check a resume, list saved scores",
+  },
+  { method: "GET", path: "/api/analytics", desc: "Organization-wide hiring aggregates" },
+  { method: "GET|POST", path: "/api/tokens", desc: "API tokens for integrations (owner-only)" },
+  {
+    method: "POST",
+    path: "/api/webhooks/ats",
+    desc: "Screen one candidate from an ATS event (API token)",
+  },
+  {
+    method: "GET|PUT",
+    path: "/api/settings/llm",
+    desc: "The organization's model provider and fallback order",
+  },
+  {
+    method: "POST",
+    path: "/api/account/email",
+    desc: "Change your sign-in email (applies once you confirm the link)",
+  },
+  { method: "POST", path: "/api/account/delete", desc: "Delete your own account" },
   {
     method: "POST",
     path: "/api/public/parse",
@@ -230,8 +283,8 @@ curl http://localhost:4000/api/jobs -b cookies.txt`}</code>
         a running instance.
       </p>
       <p>
-        Its error schema is out of date. For errors, follow the error envelope at the end of this
-        page.
+        The table below lists the main routes. The OpenAPI document lists every route the API
+        serves, with its roles and error codes, and a test keeps it in step with the code.
       </p>
 
       <h2>Routes</h2>

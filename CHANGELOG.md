@@ -7,6 +7,30 @@ documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `GET /api/health` and the OpenAPI document reported version 0.1.0. They
+  now report the release version, read from the API's `package.json`,
+  which the release PR bumps together with the CLI's; a test fails when
+  the two differ (#239).
+- A malformed ID answered `500 internal_error` and was reported as a
+  server error. A malformed ID in a URL now gets `404 not_found`, the
+  answer for an unknown ID, and the talent pool's shortlist and
+  add-to-job routes answer `400 invalid_body` for one in the request
+  body (#239).
+- The OpenAPI document was missing ten routes: account email changes and
+  deletion, the model provider settings, the job's portal link list and
+  removing a candidate. Its test now checks the document against the
+  routes the API serves, so a new route without an entry fails CI. The
+  API reference page lists the areas it left out, fixes the jobs rows and
+  drops a note about the error schema that was no longer true (#239).
+
+### Security
+
+- The web app now turns PostHog session replay off in code. It was off
+  only in the PostHog project settings, so switching it on there would
+  have recorded screens showing candidates' resumes (#239).
+
 ## [1.5.2] — 2026-12-14
 
 ### Changed

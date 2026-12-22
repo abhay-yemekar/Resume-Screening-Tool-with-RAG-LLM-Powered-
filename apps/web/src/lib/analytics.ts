@@ -18,6 +18,9 @@ export function initPostHog(): void {
     api_host: process.env["NEXT_PUBLIC_POSTHOG_HOST"] ?? "https://us.i.posthog.com",
     capture_pageview: false, // manual pageviews on route change
     autocapture: false, // privacy-first: explicit events only
+    // Never record sessions, even if replay is switched on in the PostHog
+    // project: screens here show candidates' resumes and personal data.
+    disable_session_recording: true,
     persistence: "localStorage+cookie",
   });
 }
