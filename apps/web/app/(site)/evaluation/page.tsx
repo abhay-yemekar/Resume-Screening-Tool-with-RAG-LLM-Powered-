@@ -1,7 +1,7 @@
+import groqReport from "@candidlens/evals/reports/2026-10-30-groq-openai-gpt-oss-120b.json";
+import evalReport from "@candidlens/evals/reports/mock.json";
 import type { Metadata } from "next";
 import { ProsePage } from "@/components/prose-page";
-import evalReport from "../../../../../packages/eval-report.json";
-import groqReport from "../../../../../packages/evals/reports/2026-10-30-groq-openai-gpt-oss-120b.json";
 
 export const metadata: Metadata = {
   title: "Evaluation harness — CandidLens",
@@ -166,10 +166,10 @@ export default function EvaluationPage() {
       </table>
 
       <blockquote>
-        These numbers come from the committed <code>packages/eval-report.json</code>: an offline
-        mock model that returns the same score for every criterion. They show the harness runs end
-        to end, not how well any real model ranks resumes; the real-model run is above. Run them
-        against your own model with <code>pnpm --filter @candidlens/evals run evals</code>.
+        These numbers come from the committed <code>packages/evals/reports/mock.json</code>: an
+        offline mock model that returns the same score for every criterion. They show the harness
+        runs end to end, not how well any real model ranks resumes; the real-model run is above. Run
+        them against your own model with <code>pnpm --filter @candidlens/evals run evals</code>.
       </blockquote>
 
       <h2>Run it yourself</h2>
@@ -178,10 +178,10 @@ export default function EvaluationPage() {
 pnpm --filter @candidlens/evals run evals        # live, needs CANDIDLENS_LLM_*`}</code>
       </pre>
       <p>
-        The mock run writes <code>packages/eval-report.json</code>. The live run waits 8 seconds
-        between model calls to stay inside free-tier rate limits. If the provider&apos;s quota runs
-        out, the run stops with a message instead of printing partial numbers. A finished live run
-        writes <code>{"packages/evals/reports/<date>-<provider>-<model>.json"}</code>.
+        The mock run writes <code>packages/evals/reports/mock.json</code>. The live run waits 8
+        seconds between model calls to stay inside free-tier rate limits. If the provider&apos;s
+        quota runs out, the run stops with a message instead of printing partial numbers. A finished
+        live run writes <code>{"packages/evals/reports/<date>-<provider>-<model>.json"}</code>.
       </p>
       <p>
         The harness, benchmark dataset, and this report are plain files in{" "}

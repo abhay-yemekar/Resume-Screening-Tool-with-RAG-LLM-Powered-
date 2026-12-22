@@ -32,10 +32,10 @@ async function main(): Promise<void> {
 
   const { writeFileSync } = await import("node:fs");
   writeFileSync(
-    new URL("../../eval-report.json", import.meta.url),
+    new URL("../reports/mock.json", import.meta.url),
     `${JSON.stringify(report, null, 2)}\n`,
   );
-  console.error("Wrote eval-report.json (mock model — plumbing check, not a quality signal)");
+  console.error("Wrote reports/mock.json (mock model — plumbing check, not a quality signal)");
 }
 
 main().catch((err) => {

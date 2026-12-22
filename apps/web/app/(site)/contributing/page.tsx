@@ -24,10 +24,17 @@ export default function ContributingPage() {
         <li>
           Commit with <a href="https://www.conventionalcommits.org">Conventional Commits</a> —{" "}
           <code>feat:</code>, <code>fix:</code>, <code>chore:</code>, <code>docs:</code>… commitlint
-          enforces this at commit time.
+          enforces this at commit time. Credit people, not tools: no tool as co-author, no “made
+          with” footer.
         </li>
-        <li>Push early, open a draft PR, let CI run against real work.</li>
-        <li>All checks green: lint (Biome), typecheck, tests, build. A red check never merges.</li>
+        <li>
+          Push early, open a draft PR, let CI run against real work. The PR title becomes the commit
+          on <code>main</code>, so CI holds it to the same rules.
+        </li>
+        <li>
+          All checks green: lint (Biome and package boundaries), typecheck, tests, build. A red
+          check never merges.
+        </li>
         <li>
           Self-review your diff in the GitHub UI before requesting review — hunt for leftover
           console.log, secrets, dead code, unlinked TODOs.

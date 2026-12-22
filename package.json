@@ -17,10 +17,10 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "lint": "biome check .",
+    "lint": "biome check . && turbo boundaries",
     "format": "biome format --write .",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test"
+    "test": "node --test scripts/check-credits.test.mjs && turbo run test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
