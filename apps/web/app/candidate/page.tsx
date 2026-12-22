@@ -17,10 +17,10 @@ import { useSession } from "@/lib/auth-client";
 
 /**
  * Candidate home (signed in) — the real destination for candidate-track
- * users. Composition (v1.2 polish): one hero line, TWO product cards
- * (self-check + report lookup), then quiet utility links — never four
- * equal tiles. The report center remembers reports you opened on THIS
- * device only (localStorage), consistent with our privacy story.
+ * users. Composition: one hero line, four feature cards of which only the
+ * self-check has the filled button, a quieter report lookup, then utility
+ * links. The report center remembers reports you opened on THIS device
+ * only (localStorage), consistent with our privacy story.
  */
 
 interface SavedReport {
@@ -111,9 +111,10 @@ export default function CandidateHomePage() {
           </p>
         </FadeIn>
 
-        {/* Features are features — three equal cards, not link-row
-            footnotes. Score → rehearse → track: the whole candidate arc. */}
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
+        {/* Features are features — cards, not link-row footnotes. Two rows:
+            the resume (score it, fix it), then the application (rehearse,
+            track). */}
+        <div className="mt-8 grid gap-4 md:grid-cols-2">
           <Card
             style={{ background: "var(--hl-card)", borderColor: "var(--hl-border)" }}
             className="flex flex-col"
@@ -135,14 +136,45 @@ export default function CandidateHomePage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="mt-auto">
-              <Link href="/self-check">
-                <Button
-                  className="w-full"
-                  style={{ background: "var(--hl-accent)", color: "var(--hl-ink)" }}
-                >
-                  Start my self-check
-                </Button>
-              </Link>
+              <Button
+                asChild
+                className="w-full"
+                style={{ background: "var(--hl-accent)", color: "var(--hl-ink)" }}
+              >
+                <Link href="/self-check">Start my self-check</Link>
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card
+            style={{ background: "var(--hl-card)", borderColor: "var(--hl-border)" }}
+            className="flex flex-col"
+          >
+            <CardHeader>
+              <span
+                aria-hidden
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-base"
+                style={{ background: "rgba(96,165,250,0.14)", color: "rgb(96,165,250)" }}
+              >
+                🩺
+              </span>
+              <CardTitle className="mt-3" style={{ color: "var(--hl-cream)" }}>
+                Resume Doctor
+              </CardTitle>
+              <CardDescription style={{ color: "var(--hl-mist)" }}>
+                Check your resume before you send it: a 0–100 score, with every issue pinned to its
+                line. Paste it or upload a PDF or Word file. No job description needed.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="mt-auto">
+              <Button
+                asChild
+                variant="outline"
+                className="w-full"
+                style={{ borderColor: "var(--hl-border)", color: "var(--hl-cream)" }}
+              >
+                <Link href="/doctor">Check my resume</Link>
+              </Button>
             </CardContent>
           </Card>
 
@@ -167,15 +199,14 @@ export default function CandidateHomePage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="mt-auto">
-              <Link href="/interview-practice">
-                <Button
-                  variant="outline"
-                  className="w-full"
-                  style={{ borderColor: "var(--hl-border)", color: "var(--hl-cream)" }}
-                >
-                  Practice interviews
-                </Button>
-              </Link>
+              <Button
+                asChild
+                variant="outline"
+                className="w-full"
+                style={{ borderColor: "var(--hl-border)", color: "var(--hl-cream)" }}
+              >
+                <Link href="/interview-practice">Practice interviews</Link>
+              </Button>
             </CardContent>
           </Card>
 
@@ -200,15 +231,14 @@ export default function CandidateHomePage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="mt-auto">
-              <Link href="/tracker">
-                <Button
-                  variant="outline"
-                  className="w-full"
-                  style={{ borderColor: "var(--hl-border)", color: "var(--hl-cream)" }}
-                >
-                  Open my tracker
-                </Button>
-              </Link>
+              <Button
+                asChild
+                variant="outline"
+                className="w-full"
+                style={{ borderColor: "var(--hl-border)", color: "var(--hl-cream)" }}
+              >
+                <Link href="/tracker">Open my tracker</Link>
+              </Button>
             </CardContent>
           </Card>
         </div>
