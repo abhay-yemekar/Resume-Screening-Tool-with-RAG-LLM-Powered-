@@ -3,12 +3,17 @@ name: Release
 # Publishes on version tags (v1.5.0 …):
 #  - Docker images → GHCR (candidlens-api, candidlens-web; through 1.5.x
 #    also under the old hirelens-api / hirelens-web names, so existing
-#    pulls keep updating)
+#    pulls keep updating). They are started and checked before they are
+#    pushed (scripts/test-images.mjs)
 #  - CLI → npm as `candidlens` with provenance, through npm trusted
 #    publishing (OIDC); no npm token is stored. The deprecated `hirelens`
 #    forwarder stays at 1.5.0 and is not published from here: a new
 #    version would first need a trusted publisher on that package
 #  - GitHub Release with auto-generated notes
+#
+# The images go first and the rest waits for them: if one doesn't build or
+# start, nothing is published, and the version can be tagged again once the
+# problem is fixed.
 #
 # Create a release:  git tag v1.5.0 && git push origin v1.5.0
 
@@ -31,19 +36,33 @@ jobs:
     permissions:
       contents: read
       packages: write
-    strategy:
-      matrix:
-        include:
-          - name: candidlens-api
-            legacy: hirelens-api
-            dockerfile: apps/api/Dockerfile
-          - name: candidlens-web
-            legacy: hirelens-web
-            dockerfile: apps/web/Dockerfile
     steps:
       - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v4
+
+      # One job builds, checks and pushes the two images, so neither goes
+      # out unless the other works too. No build cache: Actions caches belong to
+      # the tag that wrote them, so the next release could not read it.
+      - name: Build candidlens-api
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          load: true
+          tags: candidlens-api:test
+
+      - name: Build candidlens-web
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          load: true
+          tags: candidlens-web:test
+
+      # Also fails when the tag and the API's package.json disagree.
+      - name: Start the images and check them
+        run: node scripts/test-images.mjs candidlens-api:test candidlens-web:test "${GITHUB_REF_NAME#v}"
 
       - name: Log in to GHCR
         uses: docker/login-action@v4
@@ -52,35 +71,57 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract metadata (tags, labels)
-        id: meta
+      # Owner + image name only: `github.repository` would double the repo
+      # name (candidlens-candidlens-api). The legacy names get the same tags
+      # so `hirelens-*` pulls keep updating; drop them after 1.5.x.
+      - name: Extract metadata for candidlens-api
+        id: meta-api
         uses: docker/metadata-action@v6
         with:
-          # Owner + matrix name only: `github.repository` would double the
-          # repo name (candidlens-candidlens-api). The legacy name gets the
-          # same tags so `hirelens-*` pulls keep updating; drop it after 1.5.x.
           images: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.name }}
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.legacy }}
+            ${{ env.IMAGE_PREFIX }}/candidlens-api
+            ${{ env.IMAGE_PREFIX }}/hirelens-api
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest
 
-      - name: Build and push ${{ matrix.name }}
+      - name: Extract metadata for candidlens-web
+        id: meta-web
+        uses: docker/metadata-action@v6
+        with:
+          images: |
+            ${{ env.IMAGE_PREFIX }}/candidlens-web
+            ${{ env.IMAGE_PREFIX }}/hirelens-web
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+
+      # The builder still has every layer from above, so these push what was
+      # just checked instead of building again.
+      - name: Push candidlens-api
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: ${{ matrix.dockerfile }}
+          file: apps/api/Dockerfile
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          tags: ${{ steps.meta-api.outputs.tags }}
+          labels: ${{ steps.meta-api.outputs.labels }}
+
+      - name: Push candidlens-web
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          tags: ${{ steps.meta-web.outputs.tags }}
+          labels: ${{ steps.meta-web.outputs.labels }}
 
   npm:
     name: CLI → npm
     runs-on: ubuntu-latest
+    needs: docker
     permissions:
       contents: read
       # Trusted publishing and provenance: npm trades this job's OIDC token
@@ -125,7 +166,6 @@ jobs:
     permissions:
       contents: write
     needs: [docker, npm]
-    if: ${{ always() }}
     steps:
       - uses: actions/checkout@v7
 
