@@ -18,7 +18,7 @@ You need Node 20+, pnpm 11 and Docker. The full walkthrough, with expected outpu
 
 ## Checks
 
-Run these before every pull request; CI runs the same and never merges on red:
+Run these before every pull request; CI runs the same and never merges on red. `pnpm lint` runs Biome and the package-boundary check ([ARCHITECTURE.md](ARCHITECTURE.md#packages)):
 
 ```bash
 pnpm lint && pnpm typecheck && pnpm test
@@ -32,8 +32,8 @@ pnpm lint && pnpm typecheck && pnpm test
 
 1. **Open or pick an issue** so the change has a home.
 2. **Branch off `main`** as `<type>/<scope>-<slug>`, for example `fix/core-doctor-role-dashes` or `docs/readme-candidlens`.
-3. **Commit with Conventional Commits** and a lowercase subject: `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, `ci:`. Breaking changes use `feat!:` or a `BREAKING CHANGE:` footer.
-4. **Open a pull request** and fill in the template: what changed, why, how it was tested.
+3. **Commit with Conventional Commits** and a lowercase subject: `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, `ci:`. Breaking changes use `feat!:` or a `BREAKING CHANGE:` footer. Credit people, not tools: no tool as co-author and no "made with" footer. A commit hook checks this; commits from before the rule stay as they are.
+4. **Open a pull request** and fill in the template: what changed, why, how it was tested. The title becomes the commit on `main`, so it follows the same rules, and CI checks it, the description and your commits.
 5. **Review your own diff** first: leftover logging, hardcoded values, dead code, secrets.
 6. **Squash and merge** once CI is green, with a Conventional Commit as the squash message, and delete the branch.
 

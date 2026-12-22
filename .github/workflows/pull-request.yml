@@ -1,0 +1,63 @@
+name: Pull request
+
+# Checks what a pull request says rather than what it changes. The squash
+# commit on main takes the title, so it has to be a Conventional Commit.
+# Separate from CI so that editing the title or the description reruns
+# this and nothing else.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# bash with pipefail: a failing `git log` must not pass as empty text.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  title-and-credits:
+    name: PR title and credits
+    runs-on: ubuntu-latest
+    env:
+      # Written by the PR's author: only ever read through the environment,
+      # never pasted into a script.
+      TITLE: ${{ github.event.pull_request.title }}
+      BODY: ${{ github.event.pull_request.body }}
+      NUMBER: ${{ github.event.pull_request.number }}
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.7.0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install commitlint
+        run: pnpm install --frozen-lockfile --filter=hirelens-monorepo
+
+      # With the number GitHub adds, as it will stand on main.
+      - name: The title is a Conventional Commit
+        run: printf '%s (#%s)\n' "$TITLE" "$NUMBER" | ./node_modules/.bin/commitlint --verbose
+
+      # Dependabot's own PRs quote release notes and are signed by it. They
+      # are not merged as they are: their updates land as a separate PR.
+      - name: Nothing credits a tool
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        run: |
+          printf '%s\n\n%s\n' "$TITLE" "$BODY" | node scripts/check-credits.mjs "the title or description"
+          git log --format='Author: %an <%ae>%n%B' "$BASE..$HEAD" | node scripts/check-credits.mjs "the commits"

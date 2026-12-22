@@ -19,6 +19,7 @@
     "@better-auth/drizzle-adapter": "^1.7.30",
     "@candidlens/api": "workspace:*",
     "@candidlens/core": "workspace:*",
+    "@candidlens/evals": "workspace:*",
     "@candidlens/ui": "workspace:*",
     "@sentry/node": "^11.27.0",
     "@tailwindcss/postcss": "^4.3.5",

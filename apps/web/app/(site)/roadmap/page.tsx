@@ -3,7 +3,7 @@ import { ProsePage } from "@/components/prose-page";
 
 export const metadata: Metadata = {
   title: "Roadmap — CandidLens",
-  description: "What's shipped, what v1.5.0 brought, and what comes next.",
+  description: "What's shipped, what v1.5 brought, and what comes next.",
 };
 
 const NOW = [
@@ -51,12 +51,18 @@ const SHIPPED_V15 = [
   "Security hardening — org-scoped link revocation and analytics, SSRF-safe ATS webhook fetch, strict production auth secret, Next.js 16.4.3",
 ];
 
+const SHIPPED_V15_PATCHES = [
+  "Search that finds the right resumes — search by meaning now works and lists only resumes that stand out, and keyword search no longer matches in the middle of words",
+  "Safer defaults — recording demographics needs the recruiter role, account deletion no longer clashes with audit writes, and session recording is blocked in code",
+  "Clearer API — the OpenAPI document covers every route, and a malformed ID gets a clear answer instead of a server error",
+  "Repository guardrails — dependency alerts, private vulnerability reporting, checks on PR titles and package boundaries, and Docker images that are started and tested before they are published",
+];
+
 const NEXT = [
   {
     title: "Now — after the rename",
     items: [
       "Finishing the fixes from the October 2026 audit (the security fixes are merged)",
-      "Repository guardrails: dependency alerts, private vulnerability reporting, PR title checks",
       "Launch posts (Product Hunt, Show HN) under the new name",
     ],
   },
@@ -104,6 +110,13 @@ export default function RoadmapPage() {
       <h2>Shipped in v1.5.0 (18 November 2026)</h2>
       <ul>
         {SHIPPED_V15.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+
+      <h2>Since then, through v1.5.3 (22 December 2026)</h2>
+      <ul>
+        {SHIPPED_V15_PATCHES.map((item) => (
           <li key={item}>{item}</li>
         ))}
       </ul>

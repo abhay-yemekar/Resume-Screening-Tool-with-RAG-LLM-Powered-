@@ -144,6 +144,9 @@ importers:
       '@candidlens/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@candidlens/evals':
+        specifier: workspace:*
+        version: link:../../packages/evals
       '@candidlens/ui':
         specifier: workspace:*
         version: link:../../packages/ui

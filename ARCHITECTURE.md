@@ -1,6 +1,6 @@
 # Architecture
 
-HireLens is a pnpm + Turborepo monorepo. This page describes the system as it runs on `main`. Known gaps and the plan for them are in the [October 2026 audit](docs/audit/2026-10-audit.md).
+CandidLens is a pnpm + Turborepo monorepo. This page describes the system as it runs on `main`. Known gaps and the plan for them are in the [October 2026 audit](docs/audit/2026-10-audit.md).
 
 ## Packages
 
@@ -26,6 +26,8 @@ packages/
 ```
 
 **Rule:** `packages/core` has zero dependencies on Next.js, React, or any hosting SDK. It is usable from the CLI, the API, a serverless function, or someone else's codebase.
+
+`pnpm lint` keeps the packages apart with Turborepo's boundary check. A package can import only what its `package.json` declares, and cannot reach into another package's files by path. `packages/core/turbo.json` also keeps `core` from depending on any other workspace package except the shared configs.
 
 ### `packages/core` modules
 
@@ -72,7 +74,7 @@ Runs execute inside the API request. There is no durable job queue yet (audit it
 
 ## Determinism and the audit trail
 
-Every run records the rubric version, the model id and a prompt hash over the system prompt, prompt, schema id, temperature, seed and model. Each score stores the character offsets of its evidence. Product runs use temperature 0 and send no seed. Providers do not guarantee identical output at temperature 0, so a re-run can differ; the eval harness measures how much (self-consistency on [/evaluation](https://hirelens-rosy.vercel.app/evaluation)).
+Every run records the rubric version, the model id and a prompt hash over the system prompt, prompt, schema id, temperature, seed and model. Each score stores the character offsets of its evidence. Product runs use temperature 0 and send no seed. Providers do not guarantee identical output at temperature 0, so a re-run can differ; the eval harness measures how much (self-consistency on [/evaluation](https://candidlens.vercel.app/evaluation)).
 
 What the audit trail guarantees is traceability: every stored score can be tied to the exact rubric, model, prompt and quoted evidence that produced it, and the hash chain shows whether any recorded decision was altered.
 
@@ -97,11 +99,12 @@ What the audit trail guarantees is traceability: every stored score can be tied 
 
 Every pull request runs:
 
-- Biome lint;
+- Biome lint and the package-boundary check;
 - typecheck;
 - unit tests, plus integration tests against Postgres 16 + pgvector, with migrations applied first;
 - the production build;
 - a secrets scan;
-- CodeQL.
+- CodeQL;
+- the pull request's title, description and commits ([CONTRIBUTING.md](CONTRIBUTING.md#the-workflow)).
 
-`main` is protected: squash merges only, and those checks must pass. The eval harness needs a model key, so it does not run in CI; its published results are on [/evaluation](https://hirelens-rosy.vercel.app/evaluation).
+`main` is protected: squash merges only, and those checks must pass. The eval harness needs a model key, so it does not run in CI; its published results are on [/evaluation](https://candidlens.vercel.app/evaluation).

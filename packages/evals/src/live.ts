@@ -1,7 +1,7 @@
 /**
  * Live-model eval entry point. Gated on LLM env vars; prints the report
  * and writes it to reports/<date>-<provider>-<model>.json with provenance.
- * packages/eval-report.json stays the offline mock run (evals:mock).
+ * packages/evals/reports/mock.json stays the offline mock run (evals:mock).
  *
  *   pnpm --filter @candidlens/evals run evals          # with CANDIDLENS_LLM_* set
  *   pnpm --filter @candidlens/evals run evals:mock     # offline, mock model

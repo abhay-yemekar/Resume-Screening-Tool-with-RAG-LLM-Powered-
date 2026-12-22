@@ -1,0 +1,9 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "boundaries": {
+    "dependencies": {
+      "allow": ["@candidlens/config"]
+    }
+  }
+}
