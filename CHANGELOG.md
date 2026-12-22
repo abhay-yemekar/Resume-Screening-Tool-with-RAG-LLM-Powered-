@@ -7,6 +7,16 @@ documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- The candidate home has a card for the Resume Doctor. In the app, only
+  the header's "Doctor" link led there, and phones don't show it (#140).
+
+### Fixed
+
+- Each card on the candidate home took two Tab presses, because its link
+  wrapped a button. It is one link now.
+
 ## [1.5.3] — 2026-12-22
 
 ### Changed
