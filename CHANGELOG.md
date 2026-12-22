@@ -7,6 +7,8 @@ documented here. Format follows
 
 ## [Unreleased]
 
+## [1.5.3] — 2026-12-22
+
 ### Changed
 
 - Dependency updates: Next.js 16.5.1, better-auth 1.7.30, the Vercel
@@ -462,7 +464,8 @@ First public release. 🎉
   Google Gemini free tier as the default LLM.
 - MIT licensed. Resumes never have to leave the operator's machine.
 
-[Unreleased]: https://github.com/abhay-yemekar/candidlens/compare/v1.5.2...HEAD
+[Unreleased]: https://github.com/abhay-yemekar/candidlens/compare/v1.5.3...HEAD
+[1.5.3]: https://github.com/abhay-yemekar/candidlens/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/abhay-yemekar/candidlens/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/abhay-yemekar/candidlens/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/abhay-yemekar/candidlens/releases/tag/v1.5.0
