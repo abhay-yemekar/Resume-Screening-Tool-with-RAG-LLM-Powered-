@@ -7,6 +7,13 @@ documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Dependency updates: Next.js 16.5.1, better-auth 1.7.30, the Vercel
+  model SDK 7.1.5 and its providers, Sentry 11.27, nodemailer 10.6.6,
+  fflate 0.8.4, which fixes a hang when reading a ZIP, Biome 2.6.11 and
+  6 other minor and patch updates (#242).
+
 ### Fixed
 
 - `GET /api/health` and the OpenAPI document reported version 0.1.0. They

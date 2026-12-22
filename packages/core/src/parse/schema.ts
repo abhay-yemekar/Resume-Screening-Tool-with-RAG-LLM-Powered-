@@ -70,8 +70,7 @@ export type CandidateEducation = z.infer<typeof educationSchema>;
 export type Candidate = z.infer<typeof candidateSchema>;
 
 /** Errors thrown by the heuristic parser. */ export type ParseErrorCode =
-  | "EMPTY_TEXT"
-  | "LOW_INFORMATION";
+  "EMPTY_TEXT" | "LOW_INFORMATION";
 
 export class ParseError extends Error {
   readonly code: ParseErrorCode;
