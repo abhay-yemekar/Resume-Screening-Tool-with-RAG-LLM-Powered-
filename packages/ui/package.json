@@ -16,10 +16,10 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
-    "@radix-ui/react-slot": "^1.5.3",
+    "@radix-ui/react-slot": "^1.5.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "lucide-react": "^1.91.0",
+    "lucide-react": "^1.94.0",
     "motion": "^14.14.0",
     "tailwind-merge": "^3.7.3"
   },
@@ -37,10 +37,10 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react-swc": "^4.3.3",
-    "jsdom": "^31.2.0",
+    "jsdom": "^31.3.0",
     "storybook": "^10.6.7",
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",

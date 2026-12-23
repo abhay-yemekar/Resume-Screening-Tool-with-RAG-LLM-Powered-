@@ -18,18 +18,18 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@better-auth/drizzle-adapter": "^1.7.30",
-    "better-auth": "^1.7.30",
+    "@better-auth/drizzle-adapter": "^1.7.31",
+    "better-auth": "^1.7.31",
     "drizzle-orm": "^0.45.4",
-    "nodemailer": "10.6.6",
+    "nodemailer": "10.6.8",
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@better-auth/drizzle-adapter": "^1.7.30",
+    "@better-auth/drizzle-adapter": "^1.7.31",
     "@candidlens/config": "workspace:*",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.0",
-    "better-auth": "1.7.30",
+    "better-auth": "1.7.31",
     "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.16",
