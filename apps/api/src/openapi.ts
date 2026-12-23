@@ -584,7 +584,7 @@ export const openApiDocument = {
         tags: ["Settings"],
         summary: "Choose the organization's model provider and fallback order.",
         description:
-          "Owner-only; audited. Body: { llmProvider, fallbackOrder? }, where llmProvider is a provider id or null for the server default and fallbackOrder lists up to 6 distinct ids. Ids: google, anthropic, groq, openrouter, mistral, cerebras, ollama. 400 `provider_not_configured` when the server has no key for one of them; 503 `migrations_pending` when the settings table does not exist yet.",
+          "Owner-only; audited. Scoring, retries, rubric drafts and Ask try the chosen provider first, then the server's others when it is overloaded or rate-limited. Body: { llmProvider, fallbackOrder? }, where llmProvider is a provider id or null for the server default and fallbackOrder, up to 6 distinct ids, replaces the server's fallbacks. A saved provider the server no longer has is skipped. Ids: google, anthropic, groq, openrouter, mistral, cerebras, ollama. 400 `provider_not_configured` when the server has no key for one of them; 503 `migrations_pending` when the settings table does not exist yet.",
         responses: { 200: ok({ type: "object" }), 400: errorResponse, 503: errorResponse },
       },
     },

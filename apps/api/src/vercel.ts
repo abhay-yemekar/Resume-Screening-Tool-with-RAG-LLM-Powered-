@@ -62,6 +62,7 @@ async function buildApp(): Promise<HonoLikeApp> {
   return createApp({
     db,
     llm: modelFromEnv(llm),
+    llmForChoice: (choice) => modelFromEnv(llm, choice),
     indexer: embedding ? createIndexer(db, embedding) : null,
     ...(llmConfigError === null ? {} : { llmConfigError }),
   });

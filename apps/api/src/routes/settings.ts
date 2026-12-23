@@ -1,7 +1,8 @@
 /**
  * Org AI settings (multi-provider plan, Phase 2): which configured
  * provider is the org's default, and an optional fixed fallback order
- * over the server-configured chain. Owner-only mutations, audited;
+ * over the server-configured chain. The model routes read the choice
+ * through requireOrgModel() (org-model.ts). Owner-only mutations, audited;
  * the connection-test endpoint probes each configured provider so the
  * Settings UI can show live availability.
  */
@@ -21,13 +22,13 @@ const LlmProviderIdSchema = z.enum([
 
 import { orgSettings } from "@candidlens/db";
 import { appendAudit } from "@candidlens/orchestrator";
-import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { ROLE_MIN, requireAuth } from "../auth.js";
 import { readJson } from "../http.js";
 import { isMissingTableError, sanitizeLlmConfigError } from "../llm-error.js";
 import { llmProviderStatus } from "../model-status.js";
+import { savedProviderChoice } from "../org-model.js";
 import type { AppEnv } from "../types.js";
 
 const PutLlmSchema = z.object({
@@ -43,23 +44,7 @@ export function settingsRoutes(): Hono<AppEnv> {
   /** Current org LLM preference + which providers the server has configured. */
   routes.get("/llm", requireAuth(), async (c) => {
     const db = c.get("db");
-    // Resilience: a deployment whose migrations haven't run yet must not
-    // 500 the settings page — it gets defaults plus a flag instead.
-    let stored: { llmProvider?: string | null; fallbackOrder?: string[] } | undefined;
-    let migrationsPending = false;
-    try {
-      const [row] = await db
-        .select()
-        .from(orgSettings)
-        .where(eq(orgSettings.orgId, c.get("auth").orgId))
-        .limit(1);
-      stored = row?.llmProvider as
-        | { llmProvider?: string | null; fallbackOrder?: string[] }
-        | undefined;
-    } catch (err) {
-      if (!isMissingTableError(err)) throw err;
-      migrationsPending = true;
-    }
+    const { migrationsPending, ...setting } = await savedProviderChoice(db, c.get("auth").orgId);
 
     const configured = llmProviderStatus().map((p) => ({
       id: p.id,
@@ -69,10 +54,7 @@ export function settingsRoutes(): Hono<AppEnv> {
     const llmConfigError = c.get("llmConfigError");
     return c.json({
       ok: true,
-      setting: {
-        llmProvider: stored?.llmProvider ?? null,
-        fallbackOrder: stored?.fallbackOrder ?? [],
-      },
+      setting,
       /** Providers with a usable key/model on the server (ids only — never keys). */
       configured,
       /** Human names for the picker. */
