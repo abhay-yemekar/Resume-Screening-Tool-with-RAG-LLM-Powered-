@@ -4,6 +4,7 @@ import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } fro
 import { useId, useState } from "react";
 import { ApiRequestError, accountDeletionPlan, type DeletionPlan, deleteAccount } from "@/lib/api";
 import { authClient, useSession } from "@/lib/auth-client";
+import { clearDoctorChecks } from "@/lib/doctor-history";
 
 function names(orgs: Array<{ name: string }>): string {
   return orgs.map((o) => o.name).join(", ");
@@ -44,6 +45,7 @@ export function DeleteAccountCard() {
     setBusy(true);
     try {
       await deleteAccount(typed.trim());
+      if (session?.user?.id) clearDoctorChecks(session.user.id);
       // The server already ended every session; this clears the cookie.
       await authClient.signOut().catch(() => {});
       window.location.assign("/signin?deleted=1");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import {
   ApiRequestError,
@@ -9,14 +9,26 @@ import {
   runDoctor,
   runDoctorFile,
 } from "@/lib/api";
+import { userTrack, useSession } from "@/lib/auth-client";
+import {
+  clearDoctorChecks,
+  type DoctorCheck,
+  loadDoctorChecks,
+  saveDoctorCheck,
+} from "@/lib/doctor-history";
+import { DoctorProgress } from "./progress";
 
 /**
  * Resume Doctor (phase 2 flagship, candidate-side).
  *
  * Paste a resume or upload a PDF, Word or text file, get the deterministic
  * 0–100 score with every flag pinned to the exact line of text it refers
- * to, plus this org's score history for the same text. Mobile-first: score
- * and headline first, text with inline flags second, filters last.
+ * to. Mobile-first: score and headline first, text with inline flags
+ * second, filters last.
+ *
+ * On the candidate side the resume is the person's own, so their scores
+ * build up in this browser (DoctorProgress). Inside an organization the
+ * server keeps the history of each text instead.
  */
 
 const SEVERITY_COLOR: Record<string, string> = {
@@ -117,6 +129,19 @@ export default function DoctorPage() {
   const [dragOver, setDragOver] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
+  // Whose resume it is follows the API (routes/doctor.ts): the person's own
+  // on the candidate side or without an organization.
+  const { data: session } = useSession();
+  const ownerId =
+    userTrack(session?.user) === "candidate" || !session?.session?.activeOrganizationId
+      ? (session?.user?.id ?? null)
+      : null;
+  const [checks, setChecks] = useState<DoctorCheck[]>([]);
+  const [cleared, setCleared] = useState(false);
+  useEffect(() => {
+    setChecks(ownerId === null ? [] : loadDoctorChecks(ownerId));
+  }, [ownerId]);
+
   /** Run one request, keeping the pending, error and result state in step. */
   const diagnose = useCallback(
     async (run: () => Promise<{ report: DoctorReport; history: DoctorHistoryRow[] }>) => {
@@ -127,13 +152,17 @@ export default function DoctorPage() {
         const res = await run();
         setReport(res.report);
         setHistory(res.history);
+        if (ownerId !== null) {
+          setChecks(saveDoctorCheck(ownerId, res.report));
+          setCleared(false);
+        }
       } catch (err) {
         setError(errorMessage(err));
       } finally {
         setPending(false);
       }
     },
-    [],
+    [ownerId],
   );
 
   const analyze = useCallback(() => {
@@ -176,6 +205,22 @@ export default function DoctorPage() {
     : [];
 
   const categories = report ? [...new Set(report.findings.map((f) => f.category))] : [];
+
+  const progress =
+    ownerId !== null && checks.length > 0 ? (
+      <DoctorProgress
+        checks={checks}
+        onClear={() => {
+          clearDoctorChecks(ownerId);
+          setChecks([]);
+          setCleared(true);
+        }}
+      />
+    ) : cleared ? (
+      <p role="status" className="text-xs" style={{ color: "var(--hl-mist)" }}>
+        History cleared.
+      </p>
+    ) : null;
 
   return (
     <AppShell>
@@ -259,6 +304,8 @@ export default function DoctorPage() {
         )}
       </section>
 
+      {!report && progress && <div className="mt-10 max-w-xl">{progress}</div>}
+
       {report && (
         <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Score + findings */}
@@ -285,6 +332,8 @@ export default function DoctorPage() {
                 </p>
               </div>
             </div>
+
+            {progress && <div className="mt-5">{progress}</div>}
 
             {report.nextSteps.length > 0 && (
               <div className="mt-5">

@@ -168,6 +168,45 @@ describe.skipIf(!available && allowSkip)("doctor route", () => {
     expect(saved).toHaveLength(0);
   });
 
+  // One account can be on either side, and switching to the candidate side
+  // leaves the organization active: the person's own resume scores must not
+  // land where its members can read them.
+  it("keeps a candidate-side run out of the active organization", async () => {
+    const cookie = authHeaders["cookie"] ?? "";
+    const setTrack = (track: string) =>
+      app.request("/api/auth/update-user", {
+        method: "POST",
+        headers: {
+          cookie,
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+        },
+        body: JSON.stringify({ track }),
+      });
+    const saved = () =>
+      db.select({ id: doctorReports.id }).from(doctorReports).where(eq(doctorReports.orgId, orgId));
+    const before = (await saved()).length;
+
+    expect((await setTrack("candidate")).status).toBe(200);
+    try {
+      const text = await app.request("/api/doctor", {
+        method: "POST",
+        headers: { ...authHeaders, "content-type": "application/json" },
+        body: JSON.stringify({ text: GOOD_RESUME }),
+      });
+      const file = await uploadFile(new TextEncoder().encode(GOOD_RESUME), "resume.txt");
+      for (const res of [text, file]) {
+        expect(res.status).toBe(200);
+        const body = (await res.json()) as { report: DoctorReport; history: unknown[] };
+        expect(body.report.score).toBeGreaterThan(0);
+        expect(body.history).toEqual([]);
+      }
+      expect(await saved()).toHaveLength(before);
+    } finally {
+      expect((await setTrack("recruiter")).status).toBe(200);
+    }
+  });
+
   it("returns a deterministic report, scores and persists history", async () => {
     const res = await app.request("/api/doctor", {
       method: "POST",

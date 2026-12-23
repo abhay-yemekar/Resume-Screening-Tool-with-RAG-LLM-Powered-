@@ -65,9 +65,20 @@ interface DoctorHistoryRow {
 }
 
 /**
+ * The organization whose history a run goes into, or null for none. On the
+ * candidate side the resume is the person's own, so it stays out of their
+ * organization's history even though switching sides leaves that
+ * organization active: its members could read the score.
+ */
+async function historyOwner(db: Database, session: unknown): Promise<AuthContext | null> {
+  const user = (session as { user?: { track?: unknown } | null } | null)?.user;
+  return user?.track === "candidate" ? null : resolveAuthContext(db, session);
+}
+
+/**
  * Run the engine, then record history. The engine is the source of truth:
  * compute FIRST, persist AFTER, so a failed history write cannot alter an
- * already-computed report. Callers outside an organization get no history.
+ * already-computed report. Runs without an organization get no history.
  */
 async function diagnose(db: Database, authc: AuthContext | null, text: string) {
   const report = runResumeDoctor(text);
@@ -124,13 +135,14 @@ export function doctorRoutes() {
   const routes = new Hono<AppEnv>();
 
   // Candidates use the Doctor without a workspace: any signed-in user gets a
-  // report, and history is saved and returned only inside an organization.
+  // report, and history is saved and returned only for the recruiter side of
+  // an organization.
   routes.post("/doctor", async (c) => {
     const db = c.get("db");
     if (sessionUserId(c.get("session")) === null) {
       return c.json({ ok: false, error: "unauthorized" }, 401);
     }
-    const authc = await resolveAuthContext(db, c.get("session"));
+    const authc = await historyOwner(db, c.get("session"));
 
     const parsed = AnalyzeSchema.safeParse(await readJson(c).catch(() => null));
     if (!parsed.success) {
@@ -156,7 +168,7 @@ export function doctorRoutes() {
     if (sessionUserId(c.get("session")) === null) {
       return c.json({ ok: false, error: "unauthorized" }, 401);
     }
-    const authc = await resolveAuthContext(db, c.get("session"));
+    const authc = await historyOwner(db, c.get("session"));
 
     const form = await c.req.formData().catch(() => null);
     const file = form?.get("file");

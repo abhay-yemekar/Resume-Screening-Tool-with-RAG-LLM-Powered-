@@ -664,7 +664,7 @@ export const openApiDocument = {
         tags: ["Resume Doctor"],
         summary: "Check a resume: deterministic findings, a 0–100 score and a band.",
         description:
-          "Session required; an organization is not (candidates use this too). Body: { text } (at least 120 non-whitespace characters, at most 200,000). No LLM and no network fetches: the same text always gets the same report, with every finding pinned to a character span. Inside an organization the score is saved to its history (only a hash of the text is stored) and that text's history is returned; without one, history is empty.",
+          "Session required; an organization is not (candidates use this too). Body: { text } (at least 120 non-whitespace characters, at most 200,000). No LLM and no network fetches: the same text always gets the same report, with every finding pinned to a character span. On the recruiter side of an organization the score is saved to its history (only a hash of the text is stored) and that text's history is returned; on the candidate side, or without an organization, nothing is saved and history is empty.",
         responses: { 200: ok({ type: "object" }) },
       },
       get: {
