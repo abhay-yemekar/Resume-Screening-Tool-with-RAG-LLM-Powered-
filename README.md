@@ -90,7 +90,7 @@ Node 20+, pnpm 11 and Docker. The full walkthrough, with expected output and fix
 
 ### For candidates
 
-- **[Resume Doctor](https://candidlens.vercel.app/doctor):** deterministic checks for contact details, structure, dates, impact, length and parseability. No model involved, so the same text always gets the same report.
+- **[Resume Doctor](https://candidlens.vercel.app/doctor):** deterministic checks for contact details, structure, dates, impact, length and parseability. No model involved, so the same text always gets the same report. Your scores stay on your device, so you can see your edits pay off.
 - **[Score my resume](https://candidlens.vercel.app/self-check)**, **[interview practice](https://candidlens.vercel.app/interview-practice)** from any job description, and an **[application tracker](https://candidlens.vercel.app/tracker)** that stays on your device.
 - **[Candidate reports](https://candidlens.vercel.app/for-candidates):** a recruiter can share your evidence-backed score with you through a single-use, revocable link.
 

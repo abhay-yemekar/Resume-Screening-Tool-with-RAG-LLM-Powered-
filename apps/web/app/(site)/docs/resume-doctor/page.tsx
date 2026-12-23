@@ -96,11 +96,20 @@ Senior Engineer at Acme Corp, 2021 – 2024`}</code>
         instead of claiming there is no experience section.
       </p>
 
+      <h2>Your progress</h2>
+      <p>
+        For candidates, each check adds its score to a short history under the result, so you can
+        see whether your edits help. It keeps the last 20 checks, and the same result twice in a row
+        counts once.
+      </p>
+
       <h2>Privacy</h2>
       <p>
-        The Doctor needs a signed-in account. Candidates outside an organization get the report
-        without anything being stored. Inside an organization, a score history is kept, storing a
-        hash of the text, never the resume itself.
+        The Doctor needs a signed-in account. For candidates, nothing from a check is stored on the
+        server. The progress history (score, number of findings and time) stays in the browser you
+        used, and <strong>Clear history</strong> removes it. Recruiters checking a resume inside an
+        organization add its score to that organization&apos;s history, with a hash of the text,
+        never the resume itself.
       </p>
     </ProsePage>
   );

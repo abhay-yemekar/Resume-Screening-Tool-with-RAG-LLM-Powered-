@@ -11,11 +11,21 @@ documented here. Format follows
 
 - The candidate home has a card for the Resume Doctor. In the app, only
   the header's "Doctor" link led there, and phones don't show it (#140).
+- The Resume Doctor shows candidates their progress: the scores of their
+  last 20 checks, with the change since the first. The history stays in
+  the browser, holds nothing from the resume, and can be cleared (#140).
 
 ### Fixed
 
 - Each card on the candidate home took two Tab presses, because its link
   wrapped a button. It is one link now.
+
+### Security
+
+- The Resume Doctor saved a score to the active organization's history
+  even on the candidate side, where people check their own resume, and
+  every member could read it through the API. Candidate-side checks are no
+  longer saved on the server (#140).
 
 ## [1.5.3] — 2026-12-22
 
