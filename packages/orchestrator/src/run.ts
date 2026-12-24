@@ -3,9 +3,17 @@
  * fan-out. Split from orchestrator.ts to keep files small.
  */
 
-import { type LanguageModel, modelIdOf, type ScoreRunOptions, scoreResume } from "@candidlens/core";
-import { type Database, evidence, scores } from "@candidlens/db";
-import { appendAudit } from "./audit.js";
+import {
+  type LanguageModel,
+  modelIdOf,
+  type ScoreRunOptions,
+  type ScoreRunResult,
+  scoreResume,
+} from "@candidlens/core";
+import { type Database, evidence, scores, scoringRuns } from "@candidlens/db";
+import { and, eq } from "drizzle-orm";
+import { appendAuditIn } from "./audit.js";
+import { withRetry } from "./retry.js";
 import type { TraceSink } from "./trace.js";
 
 /** Shared knobs for batch + single-candidate scoring. */
@@ -24,6 +32,10 @@ export interface ScoreOneInvocation extends ScoreOneContext {
   jobId?: string | undefined;
   orgId?: string | undefined;
   rubricVersion?: number | undefined;
+  /** Attempts at the model call. Default 1. */
+  attempts?: number;
+  /** When the batch stops (epoch ms): no retry wait goes past it. */
+  stopAt?: number;
 }
 
 export interface RunRubricRow {
@@ -32,24 +44,41 @@ export interface RunRubricRow {
   payload: unknown;
 }
 
+interface ScoreOneParams {
+  runId: string;
+  orgId: string;
+  jobId: string;
+  rubric: RunRubricRow;
+  candidate: { id: string; documentId: string; rawText: string };
+}
+
 /**
- * Score one candidate within an existing run: call the engine, persist
- * score + evidence rows, and audit the per-candidate completion.
- * Returns the engine's overall score for pool statistics.
+ * Score one candidate within an existing run: call the engine, then save
+ * the score with its evidence and audit entry. Returns the engine's
+ * overall score for pool statistics.
  */
 export async function scoreOneCandidate(
   ctx: ScoreOneInvocation,
-  params: {
-    runId: string;
-    orgId: string;
-    jobId: string;
-    rubric: RunRubricRow;
-    candidate: { id: string; documentId: string; rawText: string };
-  },
+  params: ScoreOneParams,
 ): Promise<number> {
+  const engineResult = await withRetry(() => callEngine(ctx, params), ctx.attempts ?? 1, {
+    stopAt: ctx.stopAt,
+    signal: ctx.runOptions?.signal,
+  });
+
+  // The model has been paid for: retry only the saving.
+  await withRetry(() => saveScores(ctx, params, engineResult), 3);
+  return engineResult.overall;
+}
+
+/** One model call, traced whether it works or not. */
+async function callEngine(
+  ctx: ScoreOneInvocation,
+  params: ScoreOneParams,
+): Promise<ScoreRunResult> {
   const { candidate, rubric } = params;
   const startedAt = Date.now();
-  let engineResult: Awaited<ReturnType<typeof scoreResume>>;
+  let engineResult: ScoreRunResult;
   try {
     engineResult = await scoreResume(
       ctx.model,
@@ -90,51 +119,74 @@ export async function scoreOneCandidate(
     usage: engineResult.usage,
     latencyMs: Date.now() - startedAt,
   });
+  return engineResult;
+}
 
-  for (const c of engineResult.criteria) {
-    const [scoreRow] = await ctx.db
-      .insert(scores)
-      .values({
-        runId: params.runId,
+/**
+ * Save one candidate's scores, evidence and audit entry together, so a
+ * failure leaves nothing behind for a retry to trip over. The audit entry
+ * goes first: it takes the organization's lock, which every writer takes
+ * before its other locks (#200), and which keeps this and the closing of
+ * the run apart (run-state.ts).
+ */
+async function saveScores(
+  ctx: ScoreOneInvocation,
+  params: ScoreOneParams,
+  result: ScoreRunResult,
+): Promise<void> {
+  const { candidate, rubric, runId } = params;
+  await ctx.db.transaction(async (tx) => {
+    await appendAuditIn(tx, {
+      orgId: params.orgId,
+      actorId: ctx.actorId,
+      action: "scoring.candidate.completed",
+      payload: {
+        runId,
+        jobId: params.jobId,
         candidateId: candidate.id,
-        criterionKey: c.key,
-        score: c.score,
-        confidence: c.confidence,
-        rationale: c.rationale,
-      })
-      .returning({ id: scores.id });
-    if (!scoreRow) throw new Error("score insert returned no row");
+        rubricVersion: rubric.version,
+        overall: result.overall,
+        promptHash: result.promptHash,
+        modelId: result.modelId,
+        needsAdjudication: result.needsAdjudication,
+      },
+    });
+    const [run] = await tx
+      .select({ status: scoringRuns.status })
+      .from(scoringRuns)
+      .where(eq(scoringRuns.id, runId));
+    if (run?.status !== "running") throw new Error(`scoring run ${runId} is closed`);
+
+    // Runs from before this was one transaction can hold part of a score.
+    await tx
+      .delete(scores)
+      .where(and(eq(scores.runId, runId), eq(scores.candidateId, candidate.id)));
+    const saved = await tx
+      .insert(scores)
+      .values(
+        result.criteria.map((c) => ({
+          runId,
+          candidateId: candidate.id,
+          criterionKey: c.key,
+          score: c.score,
+          confidence: c.confidence,
+          rationale: c.rationale,
+        })),
+      )
+      .returning({ id: scores.id, key: scores.criterionKey });
+    const scoreIds = new Map(saved.map((row) => [row.key, row.id]));
 
     // One row per span: a quote that joins separate resume lines is stored
     // as each line, so the evidence view highlights them all.
-    if (c.evidenceSpans.length > 0) {
-      await ctx.db.insert(evidence).values(
-        c.evidenceSpans.map((span) => ({
-          scoreId: scoreRow.id,
-          documentId: candidate.documentId,
-          startOffset: span.startOffset,
-          endOffset: span.endOffset,
-          quotedText: span.quotedText,
-        })),
-      );
-    }
-  }
-
-  await appendAudit(ctx.db, {
-    orgId: params.orgId,
-    actorId: ctx.actorId,
-    action: "scoring.candidate.completed",
-    payload: {
-      runId: params.runId,
-      jobId: params.jobId,
-      candidateId: candidate.id,
-      rubricVersion: rubric.version,
-      overall: engineResult.overall,
-      promptHash: engineResult.promptHash,
-      modelId: engineResult.modelId,
-      needsAdjudication: engineResult.needsAdjudication,
-    },
+    const spans = result.criteria.flatMap((c) =>
+      c.evidenceSpans.map((span) => ({
+        scoreId: scoreIds.get(c.key) ?? "",
+        documentId: candidate.documentId,
+        startOffset: span.startOffset,
+        endOffset: span.endOffset,
+        quotedText: span.quotedText,
+      })),
+    );
+    if (spans.length > 0) await tx.insert(evidence).values(spans);
   });
-
-  return engineResult.overall;
 }

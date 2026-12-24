@@ -35,6 +35,15 @@ export async function appendAudit(
 }
 
 /**
+ * Per-org write lock, held to the end of the transaction: serializes head
+ * reads + inserts across ALL processes touching this database, not just
+ * this one. Taking it again in the same transaction is harmless.
+ */
+export async function lockAuditIn(tx: DbTransaction, orgId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${orgId}))`);
+}
+
+/**
  * appendAudit inside a transaction the caller already holds, so the
  * record commits (or rolls back) with the caller's other writes.
  */
@@ -42,9 +51,7 @@ export async function appendAuditIn(
   tx: DbTransaction,
   entry: AuditEntryInput,
 ): Promise<{ seq: number; hash: string }> {
-  // Per-org write lock: serializes head reads + inserts across ALL
-  // processes touching this database, not just this one.
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${entry.orgId}))`);
+  await lockAuditIn(tx, entry.orgId);
 
   const [head] = await tx
     .select({ hash: auditLog.hash })

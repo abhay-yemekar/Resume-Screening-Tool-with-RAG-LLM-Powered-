@@ -21,9 +21,11 @@ import {
   type RubricVersion,
   type RunRow,
   retryFailed,
+  type ScoreSummary,
   updateJob,
 } from "@/lib/api";
 import { candidateLabel, cap, fileLabel, modelLabel, pagesLabel, timeAgo } from "@/lib/format";
+import { type ScoreProgress, scoreToTheEnd } from "@/lib/scoring";
 import { BiasAuditCard } from "./bias-audit";
 import { ReviewTable } from "./review-table";
 import { RubricEditor } from "./rubric-editor";
@@ -33,15 +35,6 @@ interface ZipSummary {
   created: number;
   duplicates: number;
   skipped: Array<{ name: string; reason: string }>;
-}
-
-/** What happened in the latest scoring batch — drives the results banner. */
-interface ScoreSummary {
-  runId: string;
-  total: number;
-  scored: number;
-  failed: number;
-  results: Array<{ candidateId: string; ok: boolean; error?: string }>;
 }
 
 /** Rate-limit/quota errors read as server noise — translate to plain cause. */
@@ -79,6 +72,7 @@ export default function JobDetailPage() {
   const [error, setError] = useState<unknown>(null);
   const [zipSummary, setZipSummary] = useState<ZipSummary | null>(null);
   const [scoreSummary, setScoreSummary] = useState<ScoreSummary | null>(null);
+  const [scoreProgress, setScoreProgress] = useState<ScoreProgress | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   // Debounce search: typing pauses 350 ms before the query hits the server,
@@ -229,12 +223,23 @@ export default function JobDetailPage() {
     error: f.error,
   }));
 
+  /** Score, going on by itself where the server stops at a time limit. */
+  async function score(start: () => ReturnType<typeof kickoffScore>) {
+    setScoreProgress(null);
+    try {
+      setScoreSummary(
+        await scoreToTheEnd(start, (runId) => retryFailed(jobId, runId), setScoreProgress),
+      );
+    } finally {
+      // Whatever happened, the runs show how far it got.
+      await load();
+    }
+  }
+
   async function retryAllFailed() {
     if (!failedRun) return;
     await run("retry", async () => {
-      const res = await retryFailed(jobId, failedRun.id);
-      setScoreSummary(res.summary);
-      await load();
+      await score(() => retryFailed(jobId, failedRun.id));
     });
   }
 
@@ -660,14 +665,16 @@ export default function JobDetailPage() {
                 disabled={busy !== null || scoreBlocker !== null}
                 onClick={() =>
                   run("score", async () => {
-                    const res = await kickoffScore(jobId);
-                    setScoreSummary(res.summary);
                     trackEvent("scoring.kickoff", { jobId });
-                    await load();
+                    await score(() => kickoffScore(jobId));
                   })
                 }
               >
-                {busy === "score" ? "Scoring…" : "Score all candidates"}
+                {busy === "score"
+                  ? scoreProgress
+                    ? `Scoring… ${scoreProgress.scored} of ${scoreProgress.total} done`
+                    : "Scoring…"
+                  : "Score all candidates"}
               </Button>
               {scoreBlocker && (
                 <span className="text-sm" style={{ color: "var(--hl-muted)" }}>

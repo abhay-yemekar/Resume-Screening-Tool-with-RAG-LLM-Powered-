@@ -94,6 +94,7 @@ interface ScoreSummary {
   total?: number;
   scored?: number;
   failed?: number;
+  stopped?: string;
 }
 interface CandidateMetaRow {
   id?: string;
@@ -284,12 +285,20 @@ async function cmdScore(args: ParsedArgs): Promise<void> {
     console.error(`↑ ${f.name} → ${body.status ?? "created"}`);
   }
 
-  // 2. Kick off scoring (synchronous today; returns the completed summary).
+  // 2. Score. A server with a time limit per request stops there and closes
+  // the run; retrying the run goes on, as long as each round scores someone.
   const kick = await post(config, `/api/jobs/${jobId}/score`, {});
-  const summary = (kick["summary"] as ScoreSummary | undefined) ?? {};
-  const runId = summary.runId;
+  let summary = (kick["summary"] as ScoreSummary | undefined) ?? {};
+  const { runId, total } = summary;
+  let scored = summary.scored;
+  while (runId && summary.stopped === "time_limit" && (summary.scored ?? 0) > 0) {
+    console.error(`Scored ${scored ?? "?"}/${total ?? "?"} so far, going on…`);
+    const next = await post(config, `/api/jobs/${jobId}/runs/${runId}/retry-failed`, {});
+    summary = (next["summary"] as ScoreSummary | undefined) ?? {};
+    scored = (scored ?? 0) + (summary.scored ?? 0);
+  }
   console.error(
-    `Scored ${summary.scored ?? "?"}/${summary.total ?? "?"} (failed: ${summary.failed ?? "?"}) — run ${runId ?? "?"}`,
+    `Scored ${scored ?? "?"}/${total ?? "?"} (failed: ${summary.failed ?? "?"}) — run ${runId ?? "?"}`,
   );
   if (!runId) fail("scoring did not return a run id");
 

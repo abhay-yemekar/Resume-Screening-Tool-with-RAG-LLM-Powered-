@@ -24,6 +24,18 @@ documented here. Format follows
   default provider. Scoring, retries, rubric drafts and Ask try the chosen
   provider first, and Settings shows the order in use. **If an owner saved
   a choice before, it starts to apply with this version** (#254).
+- A scoring run that was cut off, by the hosted app's two-minute limit or
+  a restart, stayed "running" for good, and the scores it had finished
+  showed nowhere. A batch now stops in time and closes its run, and the
+  job page and the CLI go on by themselves until everyone is scored. A run
+  whose server went away is closed the next time the job is opened, with
+  its finished scores kept and the rest ready to retry (#256).
+- "Retry failed" finishes the same run, with the rubric it began with. It
+  used to start a new run with only those candidates, which left everyone
+  else out of the shared report (#256).
+- One candidate's scores, evidence and audit entry are saved together. A
+  database error partway left half a score that no retry could complete,
+  and each retry called the model again (#256).
 
 ### Security
 

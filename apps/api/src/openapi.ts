@@ -1021,19 +1021,15 @@ export const openApiDocument = {
       post: {
         tags: ["Scoring"],
         summary:
-          "Kick off scoring of all unprocessed candidates against the latest rubric. Returns a run id; poll the runs endpoint. Requires LLM configuration.",
+          "Score every candidate on the job against its latest rubric. Answers when the run is done. Requires LLM configuration.",
+        description:
+          "Recruiter or above. Returns { summary: { runId, rubricVersion, total, scored, failed, stopped?, results: [{ candidateId, ok, error? }] } }. On a host that limits how long a request may take, such as the hosted app, a large batch stops early: `stopped` is `time_limit`, the candidates it didn't reach are among the failures, and retry-failed goes on in the same run. `stopped` is `shutdown` when the server was stopped. 409 `no_rubric` without a rubric.",
         parameters: [
           { name: "jobId", in: "path", required: true, schema: { type: "string", format: "uuid" } },
         ],
         requestBody: jsonBody({ type: "object" }),
         responses: {
-          202: ok({
-            type: "object",
-            properties: {
-              runId: { type: "string", format: "uuid" },
-              total: { type: "integer" },
-            },
-          }),
+          200: ok({ type: "object", properties: { summary: { type: "object" } } }),
           409: errorResponse,
           503: errorResponse,
         },
@@ -1088,7 +1084,9 @@ export const openApiDocument = {
       post: {
         tags: ["Scoring"],
         summary:
-          "Re-score only the candidates that failed in this run (e.g. rate limits), into a fresh run.",
+          "Finish a run: score the candidates it failed on or didn't reach, into the same run.",
+        description:
+          "Recruiter or above. Uses the rubric version the run began with, and returns the same summary as scoring, counting only the candidates retried. 400 `nothing_to_retry` when the run has no failures; 409 `run_in_progress` while it is still scoring. A run whose server went away is closed the next time the job's runs are read, once nothing has been heard from it for a while, and can be retried then.",
         parameters: [
           { name: "jobId", in: "path", required: true, schema: { type: "string", format: "uuid" } },
           { name: "runId", in: "path", required: true, schema: { type: "string", format: "uuid" } },
@@ -1097,6 +1095,7 @@ export const openApiDocument = {
           200: ok({ type: "object", properties: { summary: { type: "object" } } }),
           400: errorResponse,
           404: errorResponse,
+          409: errorResponse,
           503: errorResponse,
         },
       },

@@ -124,6 +124,26 @@ describe("generateStructured", () => {
 
   // Phase 0: provider overload (“high demand”) gets its own transient retry
   // ladder before the error escapes — the free-tier spike case.
+  it("hands the caller's signal to the model, and makes no call once it aborted", async () => {
+    const { model, calls } = createMockModel({ args: { title: "t", score: 80 } });
+    const seen: unknown[] = [];
+    const inner = model as unknown as { doGenerate: (p: unknown) => Promise<unknown> };
+    const watched = {
+      ...inner,
+      doGenerate: (params: { abortSignal?: AbortSignal }) => {
+        seen.push(params.abortSignal?.aborted);
+        return inner.doGenerate(params);
+      },
+    } as unknown as typeof model;
+    const caller = new AbortController();
+    const request = { system: "s", prompt: "p", signal: caller.signal };
+    await generateStructured(watched, request, Reply);
+    expect(seen).toEqual([false]);
+    caller.abort();
+    await expect(generateStructured(watched, request, Reply)).rejects.toThrow();
+    expect(calls).toHaveLength(1);
+  });
+
   it("retries transient provider overload and succeeds within the ladder", async () => {
     let call = 0;
     const { model, calls } = createMockModel({

@@ -6,12 +6,18 @@ import {
   scores,
   scoringRuns,
 } from "@candidlens/db";
-import { appendAudit, runBatch } from "@candidlens/orchestrator";
+import {
+  appendAudit,
+  closeInterruptedRuns,
+  RunInProgressError,
+  runBatch,
+} from "@candidlens/orchestrator";
 import { and, desc, eq } from "drizzle-orm";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { ROLE_MIN, requireAuth } from "../auth.js";
 import { type IngestResult, ingestBytes } from "../ingest.js";
 import { labelFromFileKey } from "../labels.js";
+import { captureException } from "../observability.js";
 import { requireOrgModel } from "../org-model.js";
 import { langfuseTraceSink } from "../trace-sink.js";
 import type { AppEnv } from "../types.js";
@@ -121,6 +127,38 @@ export async function runDetail(db: AppEnv["Variables"]["db"], runId: string) {
   return { run, candidates };
 }
 
+/** What stops a batch early on this server. */
+function batchLimits(c: Context<AppEnv>) {
+  const { timeLimitMs, signal } = c.get("scoring");
+  return { timeLimitMs, signal };
+}
+
+/**
+ * Close the job's runs whose process is gone, before they are read. A
+ * problem with that must not keep anyone from the runs themselves.
+ */
+async function closeCutOffRuns(c: Context<AppEnv>, jobId: string): Promise<void> {
+  try {
+    await closeInterruptedRuns(c.get("db"), {
+      orgId: c.get("auth").orgId,
+      jobId,
+      staleAfterMs: c.get("scoring").staleAfterMs,
+    });
+  } catch (err) {
+    captureException(err, { scope: "close-interrupted-runs", jobId });
+  }
+}
+
+const runInProgress = (c: Context<AppEnv>) =>
+  c.json(
+    {
+      ok: false,
+      error: "run_in_progress",
+      message: "This run is still scoring. Wait for it to finish, then retry.",
+    },
+    409,
+  );
+
 /** Scoring + candidate routes, mounted at /api/jobs/:jobId/... */
 export function scoringRoutes(): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
@@ -151,7 +189,7 @@ export function scoringRoutes(): Hono<AppEnv> {
       db,
       model,
       { jobId: job.id, orgId: auth.orgId, actorId: auth.userId },
-      { trace: langfuseTraceSink() },
+      { trace: langfuseTraceSink(), ...batchLimits(c) },
     );
     return c.json({ ok: true, summary });
   });
@@ -163,6 +201,7 @@ export function scoringRoutes(): Hono<AppEnv> {
     const job = await loadOrgJob(db, c.req.param("jobId"), auth.orgId);
     if (!job) return c.json({ ok: false, error: "not_found" }, 404);
 
+    await closeCutOffRuns(c, job.id);
     const detail = await runDetail(db, c.req.param("runId") ?? "");
     if (!detail || detail.run.jobId !== job.id) {
       return c.json({ ok: false, error: "not_found" }, 404);
@@ -176,8 +215,8 @@ export function scoringRoutes(): Hono<AppEnv> {
   });
 
   /**
-   * Retry the candidates that failed in a run: scores only the failures
-   * into a fresh run, so a rate-limited batch never strands candidates.
+   * Finish a run: score the candidates it failed on or didn't get to, into
+   * the same run, so its results stay together and nobody is stranded.
    */
   routes.post("/runs/:runId/retry-failed", requireAuth(ROLE_MIN.edit), async (c) => {
     const db = c.get("db");
@@ -185,11 +224,12 @@ export function scoringRoutes(): Hono<AppEnv> {
     const job = await loadOrgJob(db, c.req.param("jobId"), auth.orgId);
     if (!job) return c.json({ ok: false, error: "not_found" }, 404);
 
+    await closeCutOffRuns(c, job.id);
     const runId = c.req.param("runId") ?? "";
     const [run] = await db.select().from(scoringRuns).where(eq(scoringRuns.id, runId)).limit(1);
     if (!run || run.jobId !== job.id) return c.json({ ok: false, error: "not_found" }, 404);
-    const failed = run.failures ?? [];
-    if (failed.length === 0) {
+    if (run.status === "running" || run.status === "pending") return runInProgress(c);
+    if ((run.failures ?? []).length === 0) {
       return c.json(
         { ok: false, error: "nothing_to_retry", message: "No failed candidates on this run." },
         400,
@@ -198,13 +238,19 @@ export function scoringRoutes(): Hono<AppEnv> {
 
     const model = await requireOrgModel(c);
 
-    const summary = await runBatch(
-      db,
-      model,
-      { jobId: job.id, orgId: auth.orgId, actorId: auth.userId },
-      { trace: langfuseTraceSink(), candidateIds: failed.map((f) => f.candidateId) },
-    );
-    return c.json({ ok: true, summary });
+    try {
+      const summary = await runBatch(
+        db,
+        model,
+        { jobId: job.id, orgId: auth.orgId, actorId: auth.userId },
+        { trace: langfuseTraceSink(), retryRunId: run.id, ...batchLimits(c) },
+      );
+      return c.json({ ok: true, summary });
+    } catch (err) {
+      // Someone else's retry of this run began in the meantime.
+      if (err instanceof RunInProgressError) return runInProgress(c);
+      throw err;
+    }
   });
 
   /** Run history for the job, newest first. */
@@ -213,6 +259,7 @@ export function scoringRoutes(): Hono<AppEnv> {
     const auth = c.get("auth");
     const job = await loadOrgJob(db, c.req.param("jobId"), auth.orgId);
     if (!job) return c.json({ ok: false, error: "not_found" }, 404);
+    await closeCutOffRuns(c, job.id);
     const rows = await db
       .select()
       .from(scoringRuns)

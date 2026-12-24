@@ -92,6 +92,8 @@ export interface ScoreRunOptions {
    * adjudication pass downstream.
    */
   adjudicateBelowConfidence?: number;
+  /** Ends the model call when it aborts. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -126,6 +128,7 @@ export async function scoreResume(
       prompt,
       temperature: opts.temperature ?? 0,
       ...(opts.seed === undefined ? {} : { seed: opts.seed }),
+      ...(opts.signal === undefined ? {} : { signal: opts.signal }),
     },
     ScoredSchema,
   );

@@ -221,7 +221,7 @@ describe.skipIf(!available && allowSkip)("batch orchestrator (integration)", () 
       .from(auditLog)
       .where(eq(auditLog.orgId, ORG_ID))
       .orderBy(asc(auditLog.seq));
-    expect(rows.length).toBeGreaterThanOrEqual(6); // 5 candidates + 1 batch, per run
+    expect(rows.length).toBeGreaterThanOrEqual(7); // start + 5 candidates + end, per run
 
     let prevHash = GENESIS;
     for (const row of rows) {
@@ -240,7 +240,7 @@ describe.skipIf(!available && allowSkip)("batch orchestrator (integration)", () 
     const last = rows[rows.length - 1];
     expect(last?.action).toBe("scoring.batch.completed");
     const payloads = rows.map((r) => r.payload as Record<string, unknown>);
-    expect(payloads.filter((p) => p["runId"] === summary.runId)).toHaveLength(6);
+    expect(payloads.filter((p) => p["runId"] === summary.runId)).toHaveLength(7);
   });
 
   it("records per-candidate failures without aborting the batch", async () => {

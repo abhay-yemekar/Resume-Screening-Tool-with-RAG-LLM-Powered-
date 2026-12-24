@@ -404,22 +404,26 @@ export const importRubric = (
     ...init,
   });
 
+export interface ScoreSummary {
+  runId: string;
+  total: number;
+  scored: number;
+  failed: number;
+  /** The server stopped before it reached everyone; retry the run to go on. */
+  stopped?: "time_limit" | "shutdown";
+  results: Array<{ candidateId: string; ok: boolean; error?: string }>;
+}
+
 export const kickoffScore = (
   jobId: string,
   init?: RequestInit & { serverCookie?: string | null },
 ) =>
   apiFetch<{
     ok: true;
-    summary: {
-      runId: string;
-      total: number;
-      scored: number;
-      failed: number;
-      results: Array<{ candidateId: string; ok: boolean; error?: string }>;
-    };
+    summary: ScoreSummary;
   }>(`/api/jobs/${jobId}/score`, { method: "POST", ...init });
 
-/** Re-score only the candidates that failed in a run (rate-limit recovery). */
+/** Finish a run: score the candidates it failed on or didn't get to. */
 export const retryFailed = (
   jobId: string,
   runId: string,
@@ -427,13 +431,7 @@ export const retryFailed = (
 ) =>
   apiFetch<{
     ok: true;
-    summary: {
-      runId: string;
-      total: number;
-      scored: number;
-      failed: number;
-      results: Array<{ candidateId: string; ok: boolean; error?: string }>;
-    };
+    summary: ScoreSummary;
   }>(`/api/jobs/${jobId}/runs/${runId}/retry-failed`, { method: "POST", ...init });
 
 export type Stage = "new" | "shortlisted" | "advanced" | "rejected";
