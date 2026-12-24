@@ -46,6 +46,19 @@ function friendlyFailure(error: string): string {
       : error;
 }
 
+/** The first few candidates a run could not score, each with the reason. */
+function unscoredText(summary: ScoreSummary, labelOf: (id: string) => string | null): string {
+  const failed = summary.results.filter((r) => !r.ok);
+  const named = failed
+    .slice(0, 3)
+    .map(
+      (r) =>
+        `${labelOf(r.candidateId) ?? r.candidateId.slice(0, 8)} (${friendlyFailure(r.error ?? "unknown error")})`,
+    );
+  const more = failed.length - named.length;
+  return `${named.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
+}
+
 /** Rows per page for the candidates table — matches the API default. */
 const CANDIDATES_PAGE_SIZE = 25;
 
@@ -226,6 +239,7 @@ export default function JobDetailPage() {
   /** Score, going on by itself where the server stops at a time limit. */
   async function score(start: () => ReturnType<typeof kickoffScore>) {
     setScoreProgress(null);
+    setScoreSummary(null);
     try {
       setScoreSummary(
         await scoreToTheEnd(start, (runId) => retryFailed(jobId, runId), setScoreProgress),
@@ -683,7 +697,7 @@ export default function JobDetailPage() {
               )}
               {!scoreBlocker && (
                 <span className="text-sm" style={{ color: "var(--hl-muted)" }}>
-                  {candidates.length} candidate{candidates.length === 1 ? "" : "s"} · rubric v
+                  {candidateTotal} candidate{candidateTotal === 1 ? "" : "s"} · rubric v
                   {latestRubricVersion}
                 </span>
               )}
@@ -721,18 +735,12 @@ export default function JobDetailPage() {
                 ) : (
                   <>
                     <span>
-                      Scored {scoreSummary.scored} of {scoreSummary.total}. Could not score:{" "}
-                      {scoreSummary.results
-                        .filter((r) => !r.ok)
-                        .map((r) => {
-                          const label =
-                            fileLabel(
-                              candidates.find((c) => c.id === r.candidateId)?.sourceFileKey ?? null,
-                            ) ?? r.candidateId.slice(0, 8);
-                          return `${label} (${friendlyFailure(r.error ?? "unknown error")})`;
-                        })
-                        .join(", ")}
-                      .
+                      Scored {scoreSummary.scored} of {scoreSummary.total}.{" "}
+                      {scoreSummary.stopped
+                        ? `The server stopped with ${scoreSummary.failed} left to score.`
+                        : `Could not score: ${unscoredText(scoreSummary, (id) =>
+                            fileLabel(candidates.find((c) => c.id === id)?.sourceFileKey ?? null),
+                          )}.`}
                     </span>
                     <Button
                       size="sm"
@@ -740,7 +748,11 @@ export default function JobDetailPage() {
                       disabled={busy !== null}
                       onClick={() => void retryAllFailed()}
                     >
-                      {busy === "retry" ? "Retrying…" : "Retry failed"}
+                      {busy === "retry"
+                        ? "Retrying…"
+                        : scoreSummary.stopped
+                          ? "Score the rest"
+                          : "Retry failed"}
                     </Button>
                   </>
                 )}
