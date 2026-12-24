@@ -74,10 +74,15 @@ function sleep(ms: number): Promise<void> {
  * rethrow immediately so the schema-repair / failover paths can classify
  * them.
  */
-async function withTransientRetry<T>(fn: () => Promise<T>): Promise<T> {
+async function withTransientRetry<T>(
+  fn: () => Promise<T>,
+  signal: AbortSignal | undefined,
+): Promise<T> {
   const deadline = Date.now() + deadlineMs();
   let lastErr: unknown;
   for (let retry = 0; retry <= TRANSIENT_MAX_RETRIES; retry++) {
+    // Not every model checks before it starts, and a call costs money.
+    signal?.throwIfAborted();
     try {
       return await fn();
     } catch (err) {
@@ -281,13 +286,15 @@ export async function generateStructured<S extends z.ZodType>(
       ...(request.maxOutputTokens === undefined
         ? {}
         : { maxOutputTokens: request.maxOutputTokens }),
+      ...(request.signal === undefined ? {} : { abortSignal: request.signal }),
     };
 
     if (!jsonMode) {
       let result: Awaited<ReturnType<typeof generateObject>>;
       try {
-        result = await withTransientRetry(() =>
-          generateObject({ ...common, schema, system, prompt }),
+        result = await withTransientRetry(
+          () => generateObject({ ...common, schema, system, prompt }),
+          request.signal,
         );
       } catch (err) {
         if (err instanceof NoObjectGeneratedError) {
@@ -344,12 +351,14 @@ export async function generateStructured<S extends z.ZodType>(
     let finishReason: string | undefined;
     let usage: unknown;
     try {
-      const r = await withTransientRetry(() =>
-        generateText({
-          ...common,
-          system: `${system}\n\nReturn ONLY a single JSON object that validates against this JSON Schema. No markdown fences, no commentary, no text before or after.\nSchema:\n${JSON.stringify(js)}`,
-          prompt,
-        }),
+      const r = await withTransientRetry(
+        () =>
+          generateText({
+            ...common,
+            system: `${system}\n\nReturn ONLY a single JSON object that validates against this JSON Schema. No markdown fences, no commentary, no text before or after.\nSchema:\n${JSON.stringify(js)}`,
+            prompt,
+          }),
+        request.signal,
       );
       text = r.text;
       finishReason = r.finishReason;

@@ -31,6 +31,12 @@ interface ApiGlobals {
   __hirelensApiInit?: Promise<HonoLikeApp> | undefined;
 }
 
+/**
+ * A function ends at 120 s (maxDuration in the web app's API route), so a
+ * batch stops in time to give up its model calls and close its run.
+ */
+const SCORING_LIMITS = { timeLimitMs: 100_000, staleAfterMs: 5 * 60_000 };
+
 const globals = globalThis as typeof globalThis & ApiGlobals;
 
 async function buildApp(): Promise<HonoLikeApp> {
@@ -63,6 +69,7 @@ async function buildApp(): Promise<HonoLikeApp> {
     db,
     llm: modelFromEnv(llm),
     llmForChoice: (choice) => modelFromEnv(llm, choice),
+    scoring: SCORING_LIMITS,
     indexer: embedding ? createIndexer(db, embedding) : null,
     ...(llmConfigError === null ? {} : { llmConfigError }),
   });

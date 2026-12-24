@@ -111,6 +111,7 @@ export {
   MAX_RESUME_CHARS,
   type ScoredCriterion,
   type ScoreRunOptions,
+  type ScoreRunResult,
   scoreResume,
 } from "./score/engine.js";
 export { percentileRank, poolMean } from "./score/pool.js";

@@ -6,6 +6,8 @@ export interface GenerationRequest {
   temperature?: number;
   maxOutputTokens?: number;
   seed?: number;
+  /** Ends the call, and with it any further attempt, when it aborts. */
+  signal?: AbortSignal;
   /** Extra model settings passed through to the provider. */
   providerOptions?: Record<string, unknown> | undefined;
 }

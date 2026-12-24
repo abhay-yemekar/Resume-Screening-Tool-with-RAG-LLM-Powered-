@@ -21,9 +21,11 @@ import {
   type RubricVersion,
   type RunRow,
   retryFailed,
+  type ScoreSummary,
   updateJob,
 } from "@/lib/api";
 import { candidateLabel, cap, fileLabel, modelLabel, pagesLabel, timeAgo } from "@/lib/format";
+import { type ScoreProgress, scoreToTheEnd } from "@/lib/scoring";
 import { BiasAuditCard } from "./bias-audit";
 import { ReviewTable } from "./review-table";
 import { RubricEditor } from "./rubric-editor";
@@ -35,15 +37,6 @@ interface ZipSummary {
   skipped: Array<{ name: string; reason: string }>;
 }
 
-/** What happened in the latest scoring batch — drives the results banner. */
-interface ScoreSummary {
-  runId: string;
-  total: number;
-  scored: number;
-  failed: number;
-  results: Array<{ candidateId: string; ok: boolean; error?: string }>;
-}
-
 /** Rate-limit/quota errors read as server noise — translate to plain cause. */
 function friendlyFailure(error: string): string {
   return /rate.?limit|quota|429|503|resource.?exhausted|too many requests/i.test(error)
@@ -51,6 +44,19 @@ function friendlyFailure(error: string): string {
     : error.length > 140
       ? `${error.slice(0, 140)}…`
       : error;
+}
+
+/** The first few candidates a run could not score, each with the reason. */
+function unscoredText(summary: ScoreSummary, labelOf: (id: string) => string | null): string {
+  const failed = summary.results.filter((r) => !r.ok);
+  const named = failed
+    .slice(0, 3)
+    .map(
+      (r) =>
+        `${labelOf(r.candidateId) ?? r.candidateId.slice(0, 8)} (${friendlyFailure(r.error ?? "unknown error")})`,
+    );
+  const more = failed.length - named.length;
+  return `${named.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
 }
 
 /** Rows per page for the candidates table — matches the API default. */
@@ -79,6 +85,7 @@ export default function JobDetailPage() {
   const [error, setError] = useState<unknown>(null);
   const [zipSummary, setZipSummary] = useState<ZipSummary | null>(null);
   const [scoreSummary, setScoreSummary] = useState<ScoreSummary | null>(null);
+  const [scoreProgress, setScoreProgress] = useState<ScoreProgress | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   // Debounce search: typing pauses 350 ms before the query hits the server,
@@ -229,12 +236,24 @@ export default function JobDetailPage() {
     error: f.error,
   }));
 
+  /** Score, going on by itself where the server stops at a time limit. */
+  async function score(start: () => ReturnType<typeof kickoffScore>) {
+    setScoreProgress(null);
+    setScoreSummary(null);
+    try {
+      setScoreSummary(
+        await scoreToTheEnd(start, (runId) => retryFailed(jobId, runId), setScoreProgress),
+      );
+    } finally {
+      // Whatever happened, the runs show how far it got.
+      await load();
+    }
+  }
+
   async function retryAllFailed() {
     if (!failedRun) return;
     await run("retry", async () => {
-      const res = await retryFailed(jobId, failedRun.id);
-      setScoreSummary(res.summary);
-      await load();
+      await score(() => retryFailed(jobId, failedRun.id));
     });
   }
 
@@ -660,14 +679,16 @@ export default function JobDetailPage() {
                 disabled={busy !== null || scoreBlocker !== null}
                 onClick={() =>
                   run("score", async () => {
-                    const res = await kickoffScore(jobId);
-                    setScoreSummary(res.summary);
                     trackEvent("scoring.kickoff", { jobId });
-                    await load();
+                    await score(() => kickoffScore(jobId));
                   })
                 }
               >
-                {busy === "score" ? "Scoring…" : "Score all candidates"}
+                {busy === "score"
+                  ? scoreProgress
+                    ? `Scoring… ${scoreProgress.scored} of ${scoreProgress.total} done`
+                    : "Scoring…"
+                  : "Score all candidates"}
               </Button>
               {scoreBlocker && (
                 <span className="text-sm" style={{ color: "var(--hl-muted)" }}>
@@ -676,7 +697,7 @@ export default function JobDetailPage() {
               )}
               {!scoreBlocker && (
                 <span className="text-sm" style={{ color: "var(--hl-muted)" }}>
-                  {candidates.length} candidate{candidates.length === 1 ? "" : "s"} · rubric v
+                  {candidateTotal} candidate{candidateTotal === 1 ? "" : "s"} · rubric v
                   {latestRubricVersion}
                 </span>
               )}
@@ -714,18 +735,12 @@ export default function JobDetailPage() {
                 ) : (
                   <>
                     <span>
-                      Scored {scoreSummary.scored} of {scoreSummary.total}. Could not score:{" "}
-                      {scoreSummary.results
-                        .filter((r) => !r.ok)
-                        .map((r) => {
-                          const label =
-                            fileLabel(
-                              candidates.find((c) => c.id === r.candidateId)?.sourceFileKey ?? null,
-                            ) ?? r.candidateId.slice(0, 8);
-                          return `${label} (${friendlyFailure(r.error ?? "unknown error")})`;
-                        })
-                        .join(", ")}
-                      .
+                      Scored {scoreSummary.scored} of {scoreSummary.total}.{" "}
+                      {scoreSummary.stopped
+                        ? `The server stopped with ${scoreSummary.failed} left to score.`
+                        : `Could not score: ${unscoredText(scoreSummary, (id) =>
+                            fileLabel(candidates.find((c) => c.id === id)?.sourceFileKey ?? null),
+                          )}.`}
                     </span>
                     <Button
                       size="sm"
@@ -733,7 +748,11 @@ export default function JobDetailPage() {
                       disabled={busy !== null}
                       onClick={() => void retryAllFailed()}
                     >
-                      {busy === "retry" ? "Retrying…" : "Retry failed"}
+                      {busy === "retry"
+                        ? "Retrying…"
+                        : scoreSummary.stopped
+                          ? "Score the rest"
+                          : "Retry failed"}
                     </Button>
                   </>
                 )}

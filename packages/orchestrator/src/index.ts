@@ -7,6 +7,7 @@ export {
   type ScoreOneInvocation,
   scoreOneCandidate,
 } from "./run.js";
+export { closeInterruptedRuns, RunInProgressError } from "./run-state.js";
 export {
   type GenerationObservation,
   noopTraceSink,

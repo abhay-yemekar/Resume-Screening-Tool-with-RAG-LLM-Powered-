@@ -393,9 +393,15 @@ curl http://localhost:4000/api/jobs/$JOB/runs/$RUN -b cookies.txt`}</code>
       </pre>
       <p>
         Pass the <code>runId</code> to <code>GET /api/jobs/:id/runs/:runId</code> for each
-        candidate&apos;s overall score, criterion scores and quoted evidence. To score only the
+        candidate&apos;s overall score, criterion scores and quoted evidence. To score the
         candidates that failed, call <code>POST /api/jobs/:id/runs/:runId/retry-failed</code>; it
-        starts a new run.
+        finishes the same run.
+      </p>
+      <p>
+        The hosted app ends a request after two minutes, so a large batch stops before that. The
+        summary then says <code>{`"stopped": "time_limit"`}</code>, and the candidates it
+        didn&apos;t reach count as failed. Call retry-failed, with the same <code>runId</code>,
+        until <code>stopped</code> is gone. The job page and the CLI do this for you.
       </p>
 
       <h2>Roles</h2>

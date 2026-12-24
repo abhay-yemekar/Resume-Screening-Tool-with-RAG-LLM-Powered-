@@ -10,6 +10,16 @@ export interface AuthSessionPayload {
   session: { activeOrganizationId?: string | null | undefined };
 }
 
+/** How long scoring may go on, which depends on where the API runs. */
+export interface ScoringLimits {
+  /** Stop a batch after this long, so that it can close its run. */
+  timeLimitMs?: number;
+  /** A run without news for this long was cut off, and is closed. */
+  staleAfterMs: number;
+  /** Aborts when the server shuts down. */
+  signal?: AbortSignal;
+}
+
 /** Shared Hono environment: what middleware may set and routes may read. */
 export type AppEnv = {
   Variables: {
@@ -18,6 +28,7 @@ export type AppEnv = {
     model: LanguageModel | null;
     /** Builds the model for an organization's saved provider choice. */
     modelForChoice: ((choice: ProviderChoice) => LanguageModel | null) | null;
+    scoring: ScoringLimits;
     /** Semantic-search indexer; null when no embedding key is configured. */
     indexer: CandidLensIndexer | null;
     session: AuthSessionPayload | null;

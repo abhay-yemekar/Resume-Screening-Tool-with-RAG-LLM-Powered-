@@ -14,5 +14,10 @@ export interface BatchSummary {
   total: number;
   scored: number;
   failed: number;
+  /**
+   * Set when the batch stopped before it reached everyone. The rest are
+   * among the failures: retry the run to go on.
+   */
+  stopped?: "time_limit" | "shutdown";
   results: Array<{ candidateId: string; ok: boolean; error?: string }>;
 }

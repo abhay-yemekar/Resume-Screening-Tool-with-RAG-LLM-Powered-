@@ -38,14 +38,22 @@ import { auditSnapshotRoutes, cronSnapshotRoutes } from "./routes/snapshots.js";
 import { talentPoolRoutes } from "./routes/talent-pool.js";
 import { tokenRoutes } from "./routes/tokens.js";
 import { interviewKitRoutes, portalRoutes, publicPortalRoutes } from "./routes/wave4.js";
-import type { AppEnv } from "./types.js";
+import type { AppEnv, ScoringLimits } from "./types.js";
 import { API_VERSION } from "./version.js";
+
+/**
+ * Without a time limit a batch can go quiet for long: five attempts at a
+ * candidate, each up to several slow model calls and a minute's wait.
+ */
+export const DEFAULT_STALE_AFTER_MS = 60 * 60_000;
 
 export interface AppDeps {
   db: Database;
   llm: LanguageModel | null;
   /** The model for an organization's saved provider choice; absent = always `llm`. */
   llmForChoice?: (choice: ProviderChoice) => LanguageModel | null;
+  /** Defaults to no time limit, for a server of its own. */
+  scoring?: ScoringLimits;
   /** Semantic indexer; null/omitted → search falls back to keyword mode. */
   indexer?: CandidLensIndexer | null;
   /**
@@ -122,6 +130,7 @@ export function createApp(deps: AppDeps) {
     c.set("db", deps.db);
     c.set("model", deps.llm);
     c.set("modelForChoice", deps.llmForChoice ?? null);
+    c.set("scoring", deps.scoring ?? { staleAfterMs: DEFAULT_STALE_AFTER_MS });
     c.set("indexer", deps.indexer ?? null);
     c.set("llmConfigError", deps.llmConfigError ?? null);
     await next();
