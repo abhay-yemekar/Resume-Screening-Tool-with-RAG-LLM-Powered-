@@ -12,7 +12,7 @@ import { Hono } from "hono";
 import { ROLE_MIN, requireAuth } from "../auth.js";
 import { type IngestResult, ingestBytes } from "../ingest.js";
 import { labelFromFileKey } from "../labels.js";
-import { requireLlmModel } from "../llm-error.js";
+import { requireOrgModel } from "../org-model.js";
 import { langfuseTraceSink } from "../trace-sink.js";
 import type { AppEnv } from "../types.js";
 import { loadOrgJob } from "./jobs.js";
@@ -131,7 +131,7 @@ export function scoringRoutes(): Hono<AppEnv> {
     const auth = c.get("auth");
     const job = await loadOrgJob(db, c.req.param("jobId"), auth.orgId);
     if (!job) return c.json({ ok: false, error: "not_found" }, 404);
-    const model = requireLlmModel(c);
+    const model = await requireOrgModel(c);
 
     // Fail with a typed error before runBatch throws an internal one.
     const [latest] = await db
@@ -196,7 +196,7 @@ export function scoringRoutes(): Hono<AppEnv> {
       );
     }
 
-    const model = requireLlmModel(c);
+    const model = await requireOrgModel(c);
 
     const summary = await runBatch(
       db,

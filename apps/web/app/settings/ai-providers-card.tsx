@@ -32,8 +32,8 @@ interface LlmSettings {
 /**
  * AI provider settings: show which providers the server has credentials
  * for (ids only — keys never appear here), live-test each one, and let
- * owners pick the org's default provider. The selection overlaps with —
- * but never replaces — the server-side env fallback chain.
+ * owners pick the provider the org's scoring, rubric drafts and Ask try
+ * first. The server's other providers stay on as fallbacks.
  */
 export function LlmProvidersCard() {
   const [data, setData] = useState<LlmSettings | null>(null);
@@ -71,6 +71,8 @@ export function LlmProvidersCard() {
         body: JSON.stringify({ llmProvider: providerId }),
       });
       setSelected(providerId);
+      // Saving from here clears a fallback order saved through the API.
+      setData({ ...data, setting: { llmProvider: providerId, fallbackOrder: [] } });
       setSavedNote(true);
     } catch (err) {
       setError(err);
@@ -97,6 +99,19 @@ export function LlmProvidersCard() {
     }
   }
 
+  // The order the server tries them in (apps/api/src/model.ts): the choice,
+  // then the server's own order, which starts with its default. The card only
+  // saves a provider, but the API can also save a fixed fallback order.
+  const configured = data?.configured ?? [];
+  const chosen = configured.find((p) => p.id === selected);
+  const removed = selected !== null && !chosen ? selected : null;
+  const saved = data?.setting.fallbackOrder ?? [];
+  const first = chosen ?? configured[0];
+  const rest =
+    saved.length > 0 ? saved.flatMap((id) => configured.filter((p) => p.id === id)) : configured;
+  const order = first ? [first, ...rest.filter((p) => p !== first)] : [];
+  const label = (id: string) => data?.providerLabels[id] ?? id;
+
   const message = (err: unknown): string =>
     err instanceof ApiRequestError ? err.message || err.code : "Something went wrong.";
 
@@ -105,9 +120,8 @@ export function LlmProvidersCard() {
       <CardHeader>
         <CardTitle style={{ color: "var(--hl-cream)" }}>AI providers</CardTitle>
         <CardDescription style={{ color: "var(--hl-mist)" }}>
-          Which AI provider grades this org's resumes. If one is overloaded or rate-limited, the
-          server automatically tries the fallbacks configured by the operator (in env order). API
-          keys stay server-side — this card never shows them.
+          The AI provider your organization uses first for scoring, rubric drafts and Ask. API keys
+          stay server-side — this card never shows them.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -146,6 +160,14 @@ export function LlmProvidersCard() {
           </p>
         ) : (
           <>
+            {removed ? (
+              <NoticeBanner
+                descriptor={{
+                  tone: "warning",
+                  text: `Your saved choice, ${label(removed)}, is no longer set up on this server, so the server default is used. Pick another provider, or ask your operator to add it back.`,
+                }}
+              />
+            ) : null}
             <div className="flex flex-col gap-2">
               {data.configured.map((p) => {
                 const active = selected === p.id;
@@ -177,6 +199,14 @@ export function LlmProvidersCard() {
                           style={{ color: "var(--hl-cream)" }}
                         >
                           {data.providerLabels[p.id] ?? p.label}
+                          {p === configured[0] && (
+                            <span
+                              className="ml-2 text-xs font-normal"
+                              style={{ color: "var(--hl-muted)" }}
+                            >
+                              server default
+                            </span>
+                          )}
                         </span>
                         <span
                           className="block truncate text-xs"
@@ -237,9 +267,11 @@ export function LlmProvidersCard() {
               )}
             </div>
             <p className="text-xs" style={{ color: "var(--hl-muted)" }}>
-              Errors picking a provider? The server may lack a key for it — the
-              "provider_not_configured" message names which. Fallbacks for busy moments come from
-              the server's CANDIDLENS_LLM_FALLBACKS setting; ask your operator to add more.
+              {order.length > 1
+                ? `Order in use: ${order.map((p) => label(p.id)).join(", then ")}. A resume goes to the next provider only when the one before it is overloaded, rate-limited or down.`
+                : `Everything goes to ${label(order[0]?.id ?? "")}; there is no fallback.`}{" "}
+              Your operator sets the list with CANDIDLENS_LLM_FALLBACKS. Search by meaning isn't
+              covered by this choice: it always uses Google's embedding model.
             </p>
           </>
         )}

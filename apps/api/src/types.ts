@@ -2,6 +2,7 @@ import type { LanguageModel } from "@candidlens/core";
 import type { Database } from "@candidlens/db";
 import type { AuthContext } from "./auth.js";
 import type { CandidLensIndexer } from "./indexing.js";
+import type { ProviderChoice } from "./model.js";
 
 /** Raw better-auth getSession() payload attached by the session middleware. */
 export interface AuthSessionPayload {
@@ -13,7 +14,10 @@ export interface AuthSessionPayload {
 export type AppEnv = {
   Variables: {
     db: Database;
+    /** The server's own model. Organization routes use requireOrgModel(). */
     model: LanguageModel | null;
+    /** Builds the model for an organization's saved provider choice. */
+    modelForChoice: ((choice: ProviderChoice) => LanguageModel | null) | null;
     /** Semantic-search indexer; null when no embedding key is configured. */
     indexer: CandidLensIndexer | null;
     session: AuthSessionPayload | null;

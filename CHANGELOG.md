@@ -19,6 +19,11 @@ documented here. Format follows
 
 - Each card on the candidate home took two Tab presses, because its link
   wrapped a button. It is one link now.
+- The provider an owner picks in Settings now takes effect. It was saved
+  but never read, so every organization's resumes went to the server's
+  default provider. Scoring, retries, rubric drafts and Ask try the chosen
+  provider first, and Settings shows the order in use. **If an owner saved
+  a choice before, it starts to apply with this version** (#254).
 
 ### Security
 

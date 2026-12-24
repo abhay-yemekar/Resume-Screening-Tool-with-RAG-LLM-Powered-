@@ -15,6 +15,7 @@ import type { CandidLensIndexer } from "./indexing.js";
 import { isMalformedUuidError, isMissingTableError, sanitizeLlmConfigError } from "./llm-error.js";
 import { requestLogging } from "./middleware.js";
 import { compareMigrations } from "./migration-health.js";
+import type { ProviderChoice } from "./model.js";
 import { captureException } from "./observability.js";
 import { openApiDocument } from "./openapi.js";
 import { accountRoutes } from "./routes/account.js";
@@ -43,6 +44,8 @@ import { API_VERSION } from "./version.js";
 export interface AppDeps {
   db: Database;
   llm: LanguageModel | null;
+  /** The model for an organization's saved provider choice; absent = always `llm`. */
+  llmForChoice?: (choice: ProviderChoice) => LanguageModel | null;
   /** Semantic indexer; null/omitted → search falls back to keyword mode. */
   indexer?: CandidLensIndexer | null;
   /**
@@ -118,6 +121,7 @@ export function createApp(deps: AppDeps) {
   app.use("*", async (c, next) => {
     c.set("db", deps.db);
     c.set("model", deps.llm);
+    c.set("modelForChoice", deps.llmForChoice ?? null);
     c.set("indexer", deps.indexer ?? null);
     c.set("llmConfigError", deps.llmConfigError ?? null);
     await next();

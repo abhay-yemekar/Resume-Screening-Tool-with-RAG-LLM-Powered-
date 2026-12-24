@@ -28,8 +28,9 @@ import { ApiInputError } from "../errors.js";
 import { readJson } from "../http.js";
 import { embeddingFailureReason } from "../indexing.js";
 import { labelFromFileKey } from "../labels.js";
-import { llmRouteError, requireLlmModel } from "../llm-error.js";
+import { llmRouteError } from "../llm-error.js";
 import { logger } from "../observability.js";
+import { requireOrgModel } from "../org-model.js";
 import type { AppEnv } from "../types.js";
 import { loadOrgJob } from "./jobs.js";
 
@@ -158,7 +159,7 @@ export function searchRoutes(): Hono<AppEnv> {
     const auth = c.get("auth");
     const job = await loadOrgJob(db, c.req.param("jobId"), auth.orgId);
     if (!job) return c.json({ ok: false, error: "not_found" }, 404);
-    const model = requireLlmModel(c);
+    const model = await requireOrgModel(c);
 
     const parsed = AskSchema.safeParse(await readJson(c));
     if (!parsed.success) {

@@ -14,9 +14,11 @@ initSentry();
 const env = loadEnv();
 const database = createDb(env.DATABASE_URL);
 const embedding = embeddingModelFromEnv(process.env);
+const llm = readLlmEnv();
 const app = createApp({
   db: database,
-  llm: modelFromEnv(readLlmEnv()),
+  llm: modelFromEnv(llm),
+  llmForChoice: (choice) => modelFromEnv(llm, choice),
   indexer: embedding ? createIndexer(database, embedding) : null,
 });
 

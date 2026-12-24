@@ -6,7 +6,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { ROLE_MIN, requireAuth } from "../auth.js";
 import { readJson } from "../http.js";
-import { llmRouteError, requireLlmModel } from "../llm-error.js";
+import { llmRouteError } from "../llm-error.js";
+import { requireOrgModel } from "../org-model.js";
 import type { AppEnv } from "../types.js";
 import { loadOrgJob } from "./jobs.js";
 
@@ -99,7 +100,7 @@ export function rubricsRoutes(): Hono<AppEnv> {
     const auth = c.get("auth");
     const job = await loadOrgJob(db, c.req.param("jobId"), auth.orgId);
     if (!job) return c.json({ ok: false, error: "not_found" }, 404);
-    const model = requireLlmModel(c);
+    const model = await requireOrgModel(c);
 
     const result = await deriveRubric(model, job.description).catch((err) => {
       // Transient provider failures → 502 bad_response; wrong model id /
